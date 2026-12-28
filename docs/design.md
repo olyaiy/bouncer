@@ -25,3 +25,7 @@ Keep ordinary local scans offline. Only request audits for explicit public coord
 ## Policy
 
 Capabilities such as network access or reading a credential path can be legitimate. Report isolated capabilities as information. Strong indicators, execution of hidden payloads and concrete combinations of dangerous behavior can stop a managed install or covered invocation. A read failure, resource limit or unsupported input is an incomplete scan, never a pass. Unknown popularity or absent audits alone are not grounds to deny a Skill.
+
+### Local detection sources
+
+The six SHA-256 values in [data/sha256.txt](../data/sha256.txt) and B101–B106 are based on Diffed's existing Skill scanner. Its campaign indicators include the [JFrog](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/) and [Snyk](https://snyk.io/blog/leaderboardcoup-skills-sh-malicious-agent-skills/) reporting on LeaderboardCoup. A matching identifier can also appear in a legitimate writeup. Bouncer distinguishes a request for review from an exact malicious file match.
