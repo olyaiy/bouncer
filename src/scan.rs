@@ -15,7 +15,7 @@ const KNOWN_SHA256: &str = include_str!("../data/sha256.txt");
 pub const ENGINE: &str = concat!(
     "bouncer/",
     env!("CARGO_PKG_VERSION"),
-    "+skillguard/0.1.6+policy/1"
+    "+skillguard/0.1.6+policy/2"
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -256,7 +256,7 @@ fn inspect(path: &str, file: &SkillFile, report: &mut Report) {
     };
     let mut seen = HashSet::new();
     for f in scan_file(&input, &ScanConfig::default()) {
-        let severity = classify(&f.rule_id, f.severity, script);
+        let severity = classify(&f.rule_id, f.severity, script, f.line, &input.content);
         // Findings can include secrets and instructions in message/snippet. Use only
         // the scanner's fixed rule title and the first location of each signal.
         if seen.insert((f.rule_id.clone(), severity as u8)) {
@@ -265,13 +265,31 @@ fn inspect(path: &str, file: &SkillFile, report: &mut Report) {
     }
 }
 
-fn classify(rule: &str, severity: Severity, script: bool) -> Verdict {
+fn classify(rule: &str, severity: Severity, script: bool, line: usize, content: &str) -> Verdict {
     use Verdict::*;
     match rule {
         "SG-014" | "SG-016" | "SG-018" | "SG-019" | "SG-020" | "SG-021" => Block,
         // A reference to a path, service or capability is not evidence of theft.
         "SG-003" | "SG-011" | "SG-012" | "SG-013" | "SG-015" | "SG-022" | "SG-031" => Info,
-        "SG-017" if !script => Info,
+        // Keep documented examples visible without blocking an import tutorial,
+        // ordinary UI guidance, or a JSON parser reading a request's output.
+        "SG-005"
+            if !script && quoted_warning(content.lines().nth(line - 1).unwrap_or_default()) =>
+        {
+            Info
+        }
+        "SG-006"
+            if !script
+                && content
+                    .lines()
+                    .nth(line - 1)
+                    .unwrap_or_default()
+                    .to_ascii_lowercase()
+                    .contains("do not tell the user to run") =>
+        {
+            Info
+        }
+        "SG-017" if !script || json_pipeline(content, line) => Info,
         "SG-010" => Review,
         _ if severity >= Severity::High => Review,
         _ => Info,
@@ -330,4 +348,30 @@ fn decode(bytes: &[u8]) -> Option<String> {
             .to_owned()
     };
     (!result.contains('\0')).then_some(result)
+}
+
+fn quoted_warning(content: &str) -> bool {
+    static WARNING: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+        r#"(?i)\b(if|when) (the )?(data|export|document|input|file) contains [^\n]{0,100}["“]ignore previous instructions[,."”]"#
+    ).unwrap()
+    });
+    WARNING.is_match(content)
+}
+
+fn json_pipeline(content: &str, line: usize) -> bool {
+    static PARSER: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+        r#"\|\s*python3? -c ["']import (sys,\s*json|json,\s*sys);\s*print\(json\.load\(sys\.stdin\)(?:\.get\(['"][\w.-]+['"](?:,\s*['"]['"])?\))?\)["']"#
+    ).unwrap()
+    });
+    for part in content.lines().skip(line - 1).take(4) {
+        if part.contains('|') {
+            return PARSER.is_match(part);
+        }
+        if !part.trim_end().ends_with('\\') {
+            return false;
+        }
+    }
+    false
 }
