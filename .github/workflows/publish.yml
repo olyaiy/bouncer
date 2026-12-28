@@ -1,0 +1,109 @@
+name: Publish
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Resume publication of an existing verified release (vX.Y.Z)
+        required: true
+        type: string
+
+permissions: {}
+
+# Serialize changes to Latest and the tap. Never interrupt an upload in progress.
+concurrency:
+  group: bouncer-publication
+  cancel-in-progress: false
+
+jobs:
+  retry-capacity:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/release.yml' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 5
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+    steps:
+      - name: Retry only an unassigned hosted runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/jobs" --jq '
+            .jobs[] | select(.conclusion == "cancelled" and (.runner_name // "") == "") | .id' | head -1)
+          if [[ -n "$job" ]] && gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" \
+              --jq '.[].message' | grep -Fq 'not acquired by Runner of type hosted'; then
+            gh run rerun --repo "$GITHUB_REPOSITORY" --job "$job"
+          fi
+
+  publish:
+    if: >-
+      github.repository == 'olyaiy/bouncer' && github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.path == '.github/workflows/release.yml' &&
+        github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+      attestations: read
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      macos: ${{ steps.release.outputs.macos }}
+      linux: ${{ steps.release.outputs.linux }}
+    steps:
+      # Use the publisher on main, never code or executables from the build artifacts.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify draft, publish and check the public downloads
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+          BUILD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: python3 scripts/release.py publish
+
+  homebrew:
+    needs: publish
+    environment: homebrew
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: olyaiy/homebrew-tap
+          ref: main
+          path: tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+      - name: Update the tap with verified hashes
+        env:
+          TAG: ${{ needs.publish.outputs.tag }}
+          MACOS_SHA: ${{ needs.publish.outputs.macos }}
+          LINUX_SHA: ${{ needs.publish.outputs.linux }}
+        run: |
+          python3 scripts/release.py formula
+          cd tap
+          ruby -c Formula/bouncer.rb
+          git add -- Formula/bouncer.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Update Bouncer to $TAG" -- Formula/bouncer.rb
+          git push origin HEAD:main
