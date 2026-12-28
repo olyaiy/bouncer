@@ -34,10 +34,20 @@ impl PublicSkill {
         .unwrap_or(source);
         let parts = name.trim_end_matches('/').split('/').collect::<Vec<_>>();
         ensure!(
-            parts.iter().all(|s| valid_name(s)),
+            parts.iter().enumerate().all(|(index, s)| valid_name(s)
+                || (github
+                    && index >= 4
+                    && index + 1 < parts.len()
+                    && matches!(*s, ".agents" | ".claude" | ".codex" | ".cursor"))),
             "invalid public Skill identifier"
         );
         let (owner, repo, slug, revision, folder) = match parts.as_slice() {
+            [o, r] if github || source.starts_with("gh:") => {
+                (*o, *r, *r, "HEAD", Some(String::new()))
+            }
+            [o, r, "blob", rev, "SKILL.md"] | [o, r, "tree", rev] if github => {
+                (*o, *r, *r, *rev, Some(String::new()))
+            }
             [o, r, s] if !github => (*o, *r, *s, "HEAD", None),
             [o, r, "tree", rev, path @ ..] if github && !path.is_empty() => {
                 (*o, *r, path[path.len() - 1], *rev, Some(path.join("/")))
@@ -247,6 +257,14 @@ mod tests {
             .unwrap();
         assert_eq!(gh.id(), id.id());
         assert_eq!(gh.folder.as_deref(), Some("skills/test"));
+        let hidden =
+            PublicSkill::parse("https://github.com/org/repo/tree/main/.claude/skills/test")
+                .unwrap();
+        assert_eq!(hidden.folder.as_deref(), Some(".claude/skills/test"));
+        let root = PublicSkill::parse("https://github.com/org/root/blob/main/SKILL.md").unwrap();
+        assert_eq!(root.folder.as_deref(), Some(""));
+        assert_eq!(root.id(), "org/root/root");
+        assert!(PublicSkill::parse("https://github.com/org/repo/tree/main/.git/files").is_err());
         for input in [
             "file:///etc/passwd",
             "../org/repo",

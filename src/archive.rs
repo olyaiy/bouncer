@@ -82,6 +82,13 @@ mod tests {
     #[test]
     fn requires_unique_selection_and_rejects_links() {
         use tar::EntryType::{Regular, Symlink};
+        let root = fixture(&[("repo-main/SKILL.md", Regular)]);
+        assert_eq!(
+            github_snapshot(&root, "repo", Some(""))
+                .unwrap()
+                .file_count(),
+            1
+        );
         let manifest = ("repo-main/skills/demo/SKILL.md", Regular);
         let support = ("repo-main/skills/demo/scripts/a", Regular);
         let other = ("repo-main/examples/demo/SKILL.md", Regular);
