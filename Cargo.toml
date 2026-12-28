@@ -2,6 +2,7 @@
 name = "bouncer-cli"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 rust-version = "1.91"
 description = "Local security checks for AI agent Skills"
 repository = "https://github.com/olyaiy/bouncer"
