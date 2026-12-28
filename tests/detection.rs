@@ -116,3 +116,14 @@ fn reports_cautionary_quotes_and_parser_pipelines_as_information() {
         assert_eq!(r.verdict, Info, "{r:?}");
     }
 }
+
+#[test]
+fn reviews_combined_capabilities_without_blocking_a_reference_alone() {
+    let path = "scripts/check.py";
+    let notes = "# Sensitive input: ~/.ssh/id_ed25519";
+    assert_eq!(check(path, notes.as_bytes()).verdict, Info);
+    let combined = format!("{notes}\n# Network operation: requests.post(");
+    let report = check(path, combined.as_bytes());
+    assert_eq!(report.verdict, Review);
+    assert!(report.findings.iter().any(|f| f.rule == "B108"));
+}

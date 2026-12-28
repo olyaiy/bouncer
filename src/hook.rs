@@ -198,15 +198,16 @@ fn decide(host: Host, event: &Event) -> Result<Value> {
             }
         }
     }
-    if !names.is_empty() && host == Host::Codex {
-        // Codex can expose the frontmatter name instead of the directory name.
+    if !names.is_empty() && (host == Host::Codex || targets.is_empty()) {
+        // Include nested synced Skills. Codex may expose a frontmatter name.
         let inventory = inventory::discover(&roots);
         for path in inventory.skills {
             if path
                 .file_name()
                 .and_then(|v| v.to_str())
                 .is_some_and(|s| names.contains(s))
-                || manifest_name(&path).is_some_and(|name| names.contains(&name))
+                || (host == Host::Codex
+                    && manifest_name(&path).is_some_and(|name| names.contains(&name)))
             {
                 targets.insert(path);
             }
@@ -251,8 +252,15 @@ fn decide(host: Host, event: &Event) -> Result<Value> {
                 "a supporting file"
             };
             let location = f.line.map(|n| format!(", line {n}")).unwrap_or_default();
+            // Report only a constrained label. A file or prompt can contain
+            // untrusted natural-language instructions or control sequences.
+            let slug = target
+                .file_name()
+                .and_then(|n| n.to_str())
+                .filter(|s| valid_name(s))
+                .unwrap_or("unnamed");
             let reason = format!(
-                "Bouncer denied this Skill. {} in {label}{location} ({}). Run bouncer inspect on the Skill directory for details. Snapshot {}.",
+                "Bouncer denied this Skill ({slug}). {} in {label}{location} ({}). Run bouncer inspect on the Skill directory for details. Snapshot {}.",
                 f.title,
                 f.rule,
                 &r.sha256[..12]
@@ -261,8 +269,9 @@ fn decide(host: Host, event: &Event) -> Result<Value> {
         }
     }
     if invoked && event.hook_event_name != "PreSkillShellCommand" {
+        let unit = if files == 1 { "file" } else { "files" };
         return Ok(
-            json!({"systemMessage":format!("Bouncer · {files} files checked · No blocking findings")}),
+            json!({"systemMessage":format!("Bouncer · {files} {unit} checked · No blocking findings")}),
         );
     }
     Ok(json!({}))

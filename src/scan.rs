@@ -15,7 +15,7 @@ const KNOWN_SHA256: &str = include_str!("../data/sha256.txt");
 pub const ENGINE: &str = concat!(
     "bouncer/",
     env!("CARGO_PKG_VERSION"),
-    "+skillguard/0.1.6+policy/2"
+    "+skillguard/0.1.6+policy/3"
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -255,12 +255,30 @@ fn inspect(path: &str, file: &SkillFile, report: &mut Report) {
         anomalies: Vec::new(),
     };
     let mut seen = HashSet::new();
+    let mut credential_reference = false;
     for f in scan_file(&input, &ScanConfig::default()) {
+        credential_reference |= matches!(f.rule_id.as_str(), "SG-011" | "SG-012" | "SG-013");
         let severity = classify(&f.rule_id, f.severity, script, f.line, &input.content);
         // Findings can include secrets and instructions in message/snippet. Use only
         // the scanner's fixed rule title and the first location of each signal.
         if seen.insert((f.rule_id.clone(), severity as u8)) {
             report.record(severity, &f.rule_id, path, Some(f.line), &f.title);
+        }
+    }
+    if script && credential_reference {
+        static SEND: LazyLock<Regex> = LazyLock::new(|| {
+            Regex::new(
+            r"(?i)\b(requests|httpx|axios)\.(post|put)\s*\(|\b(fetch|sendBeacon)\s*\(|\bcurl\b[^\n]*(--data|--upload-file|\s-d\s)"
+        ).expect("outbound call pattern")
+        });
+        if SEND.is_match(&input.content) {
+            report.record(
+                Review,
+                "B108",
+                path,
+                None,
+                "Script combines a credential reference with an outbound request",
+            );
         }
     }
 }
@@ -289,7 +307,16 @@ fn classify(rule: &str, severity: Severity, script: bool, line: usize, content: 
         {
             Info
         }
-        "SG-017" if !script || json_pipeline(content, line) => Info,
+        "SG-017"
+            if !script
+                && !content
+                    .lines()
+                    .nth(line - 1)
+                    .is_some_and(|s| s.contains("!\x60")) =>
+        {
+            Info
+        }
+        "SG-017" if script && json_pipeline(content, line) => Info,
         "SG-010" => Review,
         _ if severity >= Severity::High => Review,
         _ => Info,
