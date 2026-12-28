@@ -2,7 +2,9 @@
 
 import hashlib
 import os
+import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -100,7 +102,13 @@ class ReleaseTests(unittest.TestCase):
             self.manifest = self.manifest.replace(b"  ", b" /")
             with self.assertRaisesRegex(ValueError, "Checksum"):
                 release.verify_assets(TAG, SHA, self.draft)
-            calls.side_effect = subprocess.CalledProcessError(1, "gh")
+
+            def reject_attestation(args, check):
+                if args[1] == "attestation":
+                    raise subprocess.CalledProcessError(1, args)
+                self.simulate(args, check)
+
+            calls.side_effect = reject_attestation
             with self.assertRaises(subprocess.CalledProcessError):
                 release.verify_assets(TAG, SHA, self.draft)
 
@@ -146,6 +154,52 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.update_formula(self.formula, tag, "f" * 64, LINUX)
         self.assertEqual(self.formula.read_text(), expected)
+
+    def test_release_command_against_disposable_remote(self):
+        remote = self.root / "origin.git"
+        work = self.root / "test"
+        work.mkdir()
+        env = dict(
+            os.environ,
+            GIT_AUTHOR_NAME="Test",
+            GIT_AUTHOR_EMAIL="test@example.invalid",
+            GIT_COMMITTER_NAME="Test",
+            GIT_COMMITTER_EMAIL="test@example.invalid",
+            GIT_CONFIG_GLOBAL=os.devnull,
+            GIT_CONFIG_NOSYSTEM="1",
+            PYTHONDONTWRITEBYTECODE="1",
+        )
+
+        def run(*args, check=True):
+            return subprocess.run(
+                args, cwd=work, env=env, check=check, text=True, capture_output=True
+            )
+
+        run("git", "init", "--bare", "-b", "main", remote)
+        run("git", "init", "-b", "main")
+        run("git", "remote", "add", "origin", remote)
+        (work / "scripts").mkdir()
+        for script in ("release.py", "tag.py"):
+            shutil.copyfile(release.SCRIPTS / script, work / "scripts" / script)
+        for path in ("Cargo.toml", "Cargo.lock"):
+            (work / path).write_text('name = "bouncer-cli"\nversion = "0.1.0"\n')
+        run("git", "add", ".")
+        run("git", "commit", "-m", "Seed")
+        run("git", "push", "origin", "main")
+        cmd = (sys.executable, "scripts/tag.py", "v0.1.1")
+        (work / "untracked").touch()
+        self.assertNotEqual(run(*cmd, check=False).returncode, 0)
+        (work / "untracked").unlink()
+        result = run(*cmd, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        refs = run(
+            "git", "ls-remote", "origin", "refs/heads/main", "refs/tags/v0.1.1"
+        ).stdout
+        self.assertEqual(refs.count(run("git", "rev-parse", "HEAD").stdout.strip()), 2)
+        for name in ("Cargo.toml", "Cargo.lock"):
+            self.assertIn('version = "0.1.1"', (work / name).read_text())
+        self.assertNotEqual(run(*cmd, check=False).returncode, 0)
+        self.assertFalse(run("git", "status", "--porcelain").stdout)
 
 
 if __name__ == "__main__":

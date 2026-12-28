@@ -46,7 +46,9 @@ To build an archive, install cargo-about 0.9.3 with its CLI feature and run `car
 
 ## Publishing a release
 
-After updating `Cargo.toml` and `Cargo.lock` on main, push a matching stable version tag. For example, for version 0.1.1 run `git tag v0.1.1 && git push origin v0.1.1`. An optional `docs/releases/v0.1.1.md` supplies custom notes. Without one, GitHub generates them.
+On a clean, synced `main` checkout, run `python3 scripts/tag.py v0.1.1` with the desired next version. This updates only Bouncer's package version in `Cargo.toml` and `Cargo.lock`, commits it and pushes main and the matching tag atomically. This starts a public release. An optional `docs/releases/v0.1.1.md` committed beforehand supplies custom notes. Without one, GitHub generates them.
+
+If you already bumped both Cargo files, just push the matching stable `vX.Y.Z` tag on the reviewed commit. Both paths start the same process.
 
 1. [Release](../.github/workflows/release.yml) checks dependencies, formatting and lint, runs the tests, builds both native packages and tests the extracted binaries. It signs the two archives and `SHA256SUMS` with GitHub build attestations, verifies the bundle and creates a draft. A manual dispatch of Release only runs the build checks.
 2. [Publish](../.github/workflows/publish.yml) runs from main after the tagged build succeeds. It confirms the successful build for the tag and commit, downloads the draft and verifies all three attestations against the workflow, tag, commit and hosted runner policy. It checks both hashes before publishing, then verifies the public downloads again. The publisher never executes a downloaded binary.
