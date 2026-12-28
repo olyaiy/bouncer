@@ -1,4 +1,6 @@
+mod hook;
 mod install;
+mod integration;
 mod inventory;
 mod output;
 mod public;
@@ -35,6 +37,15 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Manage agent hooks. Codex asks for trust in /hooks.
+    Hooks {
+        #[arg(value_enum)]
+        action: integration::Action,
+        #[arg(long, value_enum)]
+        agent: Vec<hook::Host>,
+    },
+    #[command(hide = true)]
+    Hook { host: hook::Host },
     /// Scan one Skill, or inventory known user and project directories.
     #[command(visible_alias = "check")]
     Scan {
@@ -78,12 +89,17 @@ fn main() -> ExitCode {
 }
 
 fn run(cli: &Cli) -> Result<u8> {
+    if let Command::Hook { host } = cli.command {
+        return hook::run(host);
+    }
     let cache = if cli.no_cache {
         Cache::default()
     } else {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Hook { .. } => unreachable!(),
+        Command::Hooks { action, agent } => integration::run(*action, agent, cli.json),
         Command::Preview { source } => install::run(cli, source, None, None),
         Command::Install {
             source,
