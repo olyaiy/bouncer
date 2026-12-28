@@ -15,15 +15,13 @@ A watcher can report a change after it happens. It cannot guarantee that an agen
 
 ## Get started
 
-**[Install a verified binary](docs/install.md)** for Apple Silicon macOS or Linux x86-64 with glibc. The [v0.1.0 release](https://github.com/olyaiy/bouncer/releases/tag/v0.1.0) includes both archives, third-party licenses and checksums. No Rust toolchain is needed.
-
-To build from source, use stable Rust and Cargo with Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
+Install from the [exact v0.1.0 source](https://github.com/olyaiy/bouncer/tree/faccf086bfde8ccebca48ed3123f3fbbb93bbda7) that [passed CI](https://github.com/olyaiy/bouncer/actions/runs/52379521541). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
 
 ```sh
-cargo install --git https://github.com/olyaiy/bouncer --tag v0.1.0 --locked bouncer-cli
+cargo install --git https://github.com/olyaiy/bouncer --rev faccf086bfde8ccebca48ed3123f3fbbb93bbda7 --locked bouncer-cli
 ```
 
-With either installation, enable protection for your user account and check its status.
+Enable protection for your user account and check its status.
 
 ```sh
 bouncer init

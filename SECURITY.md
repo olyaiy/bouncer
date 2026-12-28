@@ -17,4 +17,6 @@ Include the Bouncer version, OS, agent version, installation path, expected deci
 
 ## Release verification
 
-Follow the [binary installation instructions](docs/install.md) to verify both the archive and `SHA256SUMS` against the repository, release workflow and tag before extraction. If you have independently reviewed a commit, add `--source-digest FULL_COMMIT_SHA` to each `gh attestation verify` invocation. A valid attestation identifies the GitHub build workflow. It does not establish the safety of the source code or provide macOS Developer ID signing and notarization.
+The [source install](README.md#get-started) pins a full commit ID and uses the checked-in dependency lockfile. Review that commit before building if you need to audit the code. A local build relies on your toolchain and does not carry a GitHub build attestation.
+
+For published binaries, follow the [verification instructions](docs/install.md#download-and-verify) to check both the archive and `SHA256SUMS` against the repository, release workflow, tag and commit before extraction. A valid attestation identifies the GitHub build workflow. It does not establish the safety of the source code or provide macOS Developer ID signing and notarization.

@@ -1,8 +1,10 @@
 # Install Bouncer v0.1.0
 
-The [release](https://github.com/olyaiy/bouncer/releases/tag/v0.1.0) includes native binaries for Apple Silicon macOS and Linux x86-64 with glibc. For other architectures, see the [source build](../README.md#get-started).
+**[Install from the pinned source commit](../README.md#get-started)** on macOS or Linux. Cargo builds Bouncer locally. Run `bouncer --version` to check the result, then [try a scan](#try-it-or-enable-protection).
 
 ## Download and verify
+
+This optional path requires published binary archives and `SHA256SUMS` on [GitHub Releases](https://github.com/olyaiy/bouncer/releases). If only source code is listed, use the source install above.
 
 Use a current [GitHub CLI](https://cli.github.com/) signed in with `gh auth login`. This Bash command selects the native archive, checks the GitHub Actions provenance of both files and verifies the checksum before extraction. It stops if `~/.local/bin/bouncer` already exists. It does not enable hooks or start a service.
 
@@ -28,7 +30,8 @@ name="bouncer-$tag-$target"
 gh release download "$tag" --repo "$repo" -p "$name.tar.gz" -p SHA256SUMS
 for asset in "$name.tar.gz" SHA256SUMS; do
   gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
-    --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag"
+    --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag" \
+    --source-digest faccf086bfde8ccebca48ed3123f3fbbb93bbda7
 done
 if [[ "$target" == aarch64-apple-darwin ]]; then
   shasum -a 256 --check --strict --ignore-missing SHA256SUMS
