@@ -1,5 +1,6 @@
 mod inventory;
 mod output;
+mod public;
 mod state;
 
 use anyhow::Result;
@@ -21,6 +22,9 @@ struct Cli {
     /// Show informational findings, full paths and content hashes.
     #[arg(short, long, global = true)]
     verbose: bool,
+    /// Deny all Bouncer network requests.
+    #[arg(long, global = true)]
+    offline: bool,
     /// Skip reading and writing the local report cache.
     #[arg(long, global = true)]
     no_cache: bool,
@@ -39,6 +43,8 @@ enum Command {
         #[arg(long, conflicts_with = "path")]
         root: Vec<PathBuf>,
     },
+    /// Retrieve reputation for a public OWNER/REPO/SKILL (not a file scan).
+    Audit { id: String },
     /// Explain all findings for one Skill.
     Inspect { path: PathBuf },
 }
@@ -66,6 +72,25 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Audit { id } => {
+            anyhow::ensure!(!cli.offline, "audit needs network access");
+            let skill = public::PublicSkill::parse(id)?;
+            skill.verify_public_repo()?;
+            let audit = skill.audit();
+            let signal = audit.signal();
+            if cli.json {
+                json(
+                    &serde_json::json!({"id":skill.id(),"version_matched":false,"signal":signal,"audit":audit}),
+                )?;
+            } else {
+                audit.display();
+            }
+            Ok(match signal {
+                public::Signal::NoAlerts => 0,
+                public::Signal::Unknown => 2,
+                _ => 1,
+            })
+        }
         Command::Scan {
             path: Some(path), ..
         }
