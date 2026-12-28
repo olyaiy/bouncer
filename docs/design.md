@@ -29,3 +29,12 @@ Capabilities such as network access or reading a credential path can be legitima
 ### Local detection sources
 
 The six SHA-256 values in [data/sha256.txt](../data/sha256.txt) and B101–B106 are based on Diffed's existing Skill scanner. Its campaign indicators include the [JFrog](https://research.jfrog.com/post/leaderboardcoup-skills-sh-campaign-windows-infostealer/) and [Snyk](https://snyk.io/blog/leaderboardcoup-skills-sh-malicious-agent-skills/) reporting on LeaderboardCoup. A matching identifier can also appear in a legitimate writeup. Bouncer distinguishes a request for review from an exact malicious file match.
+
+## Limits and data handling
+
+- Local reads use descriptor-relative opens with no link following inside the Skill. The top-level Skill directory itself can be a package-manager link. Only regular files and directories are accepted inside it. The local root's .git metadata is excluded. Scanning checks file and directory timestamps during reads. A concurrent writer can still change live files after inspection.
+- Each Skill is limited to 2,048 entries, 24 path components, 16 MiB per file and 32 MiB total. Local discovery visits at most 16,384 entries and looks through eight levels of categories. Discovery stops at the first Skill manifest in a subtree.
+- Text analysis accepts UTF-8 and byte-order-marked UTF-16. Text over 2 MiB, unrecognized binary content, archives and standalone programs require review. Recognized non-executable image and font assets receive hash and format checks only. No media parser, unpacker or runtime is invoked on those files.
+- The public GitHub archive reader allows at most 64 MiB compressed, 128 MiB expanded and 50,000 entries. It never calls a general-purpose archive extraction routine. It selects the Skill prefix, rejects links, validates each relative filename and reads file contents under the Skill limits.
+- Each report retains up to 128 findings, with higher-severity findings first. The count of omitted findings remains visible. A fixed title, relative path, optional line and rule ID replace raw snippets.
+- Snapshot SHA-256 covers a versioned prefix, the sorted relative names, executable flags and file bytes. Each name and payload is length-prefixed. The digest identifies the scanned snapshot. Authorship and Git history are outside its scope.
