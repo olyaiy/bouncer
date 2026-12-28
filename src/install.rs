@@ -135,7 +135,8 @@ pub fn run(
     agent: Option<Agent>,
     expected: Option<&str>,
 ) -> Result<u8> {
-    let candidate = Candidate::load(source, cli.offline)?;
+    let policy = crate::policy::Policy::load()?;
+    let candidate = Candidate::load(source, cli.offline || policy.offline)?;
     let report = scan(&candidate.snapshot);
     if let Some(expected) = expected {
         ensure!(
@@ -144,7 +145,8 @@ pub fn run(
         );
     }
     let signal = candidate.audit.as_ref().map(Audit::signal);
-    let denied = report.verdict.denies() || signal == Some(Signal::HighRisk);
+    let approved = policy.accepts(&report);
+    let denied = (report.verdict.denies() && !approved) || signal == Some(Signal::HighRisk);
     let destination = match agent {
         Some(agent) if !denied => Some(publish(
             &agent.destination()?,
@@ -162,12 +164,15 @@ pub fn run(
     if cli.json {
         json(
             &serde_json::json!({"local":check,"audit":candidate.audit,"signal":signal,
-            "version_matched":false,"denied":denied,"installed":destination}),
+            "version_matched":false,"review_approved":approved,"denied":denied,"installed":destination}),
         )?;
     } else {
         check.display(cli.verbose);
         if let Some(audit) = candidate.audit {
             audit.display();
+        }
+        if approved {
+            println!("Bouncer · Exact review approved by policy");
         }
         if denied {
             println!("Bouncer · Review required · nothing installed");

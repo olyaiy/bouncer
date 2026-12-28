@@ -64,3 +64,18 @@ fn offline_mode_refuses_public_requests() {
         assert!(out["error"].as_str().is_some());
     }
 }
+
+#[test]
+fn persistent_offline_policy_prevents_network_checks() {
+    let env = Sandbox::new();
+    env.run(&["init", "--no-hooks", "--no-service"], 0);
+    fs::write(
+        env.path().join(".bouncer/config.json"),
+        r#"{"offline":true}"#,
+    )
+    .unwrap();
+    let error = env.json(&["preview", "gh:example/project/demo"], 2);
+    assert!(error["error"].as_str().unwrap().contains("offline"));
+    let error = env.json(&["audit", "example/project/demo"], 2);
+    assert!(error["error"].as_str().unwrap().contains("network access"));
+}

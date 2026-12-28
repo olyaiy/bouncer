@@ -3,6 +3,7 @@ mod install;
 mod integration;
 mod inventory;
 mod output;
+mod policy;
 mod public;
 mod service;
 mod setup;
@@ -40,6 +41,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Approve an exact review result only if agent overrides are enabled.
+    Approve {
+        path: PathBuf,
+        #[arg(long)]
+        sha256: String,
+    },
     /// Scan installed Skills, configure supported agents, and start a login watcher.
     Init {
         /// Select specific agents instead of detecting existing user settings.
@@ -127,6 +134,7 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Approve { path, sha256 } => policy::approve(path, sha256, cli.json),
         Command::Init {
             agent,
             no_hooks,
@@ -183,7 +191,10 @@ fn run(cli: &Cli) -> Result<u8> {
             sha256,
         } => install::run(cli, source, Some(*agent), sha256.as_deref()),
         Command::Audit { id } => {
-            anyhow::ensure!(!cli.offline, "audit needs network access");
+            anyhow::ensure!(
+                !cli.offline && !policy::Policy::load()?.offline,
+                "audit needs network access"
+            );
             let skill = public::PublicSkill::parse(id)?;
             skill.verify_public_repo()?;
             let audit = skill.audit();

@@ -17,6 +17,9 @@ pub fn run(
     remove: bool,
     cache: Cache,
 ) -> Result<u8> {
+    if !remove {
+        crate::policy::Policy::initialize()?;
+    }
     let action = if remove {
         Action::Remove
     } else {

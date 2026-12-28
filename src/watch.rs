@@ -221,6 +221,7 @@ impl Monitor {
         }
         self.subscribe(&desired)?;
         let mut old = std::mem::take(&mut self.journal.skills);
+        let mut alert = false;
         let mut next = BTreeMap::new();
         for path in inventory.skills {
             let before = old.remove(&path);
@@ -236,6 +237,7 @@ impl Monitor {
             let check = Check::read(&path, &self.cache);
             let entry = Entry::from(&check);
             if Some(&entry) != before.as_ref() && (!initial || check.code() != 0) {
+                alert |= !initial && check.code() != 0;
                 if self.as_json {
                     output::json(&json!({"event":"checked","check":check}))?;
                 } else {
@@ -275,6 +277,9 @@ impl Monitor {
                     self.journal.attention()
                 );
             }
+        }
+        if alert {
+            crate::policy::notify();
         }
         std::io::stdout().flush()?;
         Ok(())

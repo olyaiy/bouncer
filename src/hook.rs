@@ -234,13 +234,17 @@ fn decide(host: Host, event: &Event) -> Result<Value> {
         return Ok(json!({}));
     }
     ensure!(targets.len() <= 24, "too many matching Skills");
+    let policy = crate::policy::Policy::load()?;
     let cache = Cache::open().unwrap_or_default();
     let mut files = 0;
     for target in targets {
         let snapshot = Snapshot::read(&target)?;
         let (r, _) = cache.inspect(&snapshot);
         files += r.files;
-        if let Some(f) = r.findings.iter().find(|f| f.severity.denies()) {
+        if !policy.accepts(&r)
+            && let Some(f) = r.findings.iter().find(|f| f.severity.denies())
+        {
+            crate::policy::notify();
             let label = if f.path == "SKILL.md" {
                 "SKILL.md"
             } else {
