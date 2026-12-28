@@ -4,7 +4,7 @@
 
 Run `bouncer init` as your ordinary user. Use `--agent claude` and/or `--agent codex` to select integrations explicitly. Otherwise Bouncer detects existing agent configuration directories. `--no-hooks` skips agent changes. `--no-service` skips service registration. Neither flag turns off an existing integration.
 
-To upgrade a source installation, rerun the Cargo install command, then run `bouncer init` to update paths and restart the watcher. Restart your agents and review any new hook definitions. A nonzero exit after setup may indicate a finding during the initial inventory. Check `bouncer status` before assuming setup failed.
+To upgrade through Homebrew, run `brew update` and `brew upgrade olyaiy/tap/bouncer`. For a source installation, rerun the Cargo install command with the new commit. Run `bouncer init` from the new binary to update paths and restart the watcher. Restart your agents and review any new hook definitions. A nonzero exit after setup may indicate a finding during the initial inventory. Check `bouncer status` before assuming setup failed.
 
 ## Policy
 

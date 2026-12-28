@@ -15,13 +15,15 @@ A watcher can report a change after it happens. It cannot guarantee that an agen
 
 ## Get started
 
-Install from the [exact v0.1.0 source](https://github.com/olyaiy/bouncer/tree/faccf086bfde8ccebca48ed3123f3fbbb93bbda7) that [passed CI](https://github.com/olyaiy/bouncer/actions/runs/52379521541). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
+On Apple Silicon macOS or x86-64 Linux with glibc 2.34 or newer, install the native binary with Homebrew.
 
 ```sh
-cargo install --git https://github.com/olyaiy/bouncer --rev faccf086bfde8ccebca48ed3123f3fbbb93bbda7 --locked bouncer-cli
+brew install olyaiy/tap/bouncer
 ```
 
-Enable protection for your user account and check its status.
+Homebrew checks the archive's SHA-256 digest. You can also [verify the GitHub build attestations](docs/install.md#download-and-verify) or [build from pinned source](docs/install.md#build-from-source).
+
+To enable user-level protection, run the following commands.
 
 ```sh
 bouncer init
@@ -84,7 +86,7 @@ bouncer watch --root ./team-skills
 bouncer uninstall
 ```
 
-Only one watcher runs per Bouncer home. Stop the login service with `bouncer service remove` before using a foreground watcher. `uninstall` removes Bouncer's hooks and service while retaining your Skills, backups, reports and binary. If installed through Cargo, remove the binary separately with `cargo uninstall bouncer-cli`.
+Only one watcher runs per Bouncer home. Stop the login service with `bouncer service remove` before using a foreground watcher. `uninstall` removes Bouncer's hooks and service while retaining your Skills, backups, reports and binary. To remove the binary afterwards, use `brew uninstall olyaiy/tap/bouncer` or `cargo uninstall bouncer-cli`.
 
 - [Coverage by agent and installation path](docs/coverage.md)
 - [Policy, local data, commands and troubleshooting](docs/operations.md)

@@ -1,10 +1,29 @@
-# Install Bouncer v0.1.0
+# Install Bouncer
 
-**[Install from the pinned source commit](../README.md#get-started)** on macOS or Linux. Cargo builds Bouncer locally. Run `bouncer --version` to check the result, then [try a scan](#try-it-or-enable-protection).
+## Homebrew
+
+Use Homebrew on Apple Silicon macOS or x86-64 Linux with glibc 2.34 or newer. The tap installs the prebuilt executable without a Rust compiler.
+
+```sh
+brew install olyaiy/tap/bouncer
+bouncer --version
+```
+
+The [tap](https://github.com/olyaiy/homebrew-tap) pins the SHA-256 of each archive. The publisher verifies the GitHub attestations before updating those pins. Homebrew checks the selected archive against the formula. It does not start Bouncer or change agent settings.
+
+To update an existing Homebrew install, run `brew update` and `brew upgrade olyaiy/tap/bouncer`. Rerun `bouncer init` if you use the hooks or watcher, then restart your agents. If you installed an earlier copy by another method, use `command -v bouncer` to check which binary is first on PATH.
+
+## Build from source
+
+Install from the [exact v0.1.0 source](https://github.com/olyaiy/bouncer/tree/faccf086bfde8ccebca48ed3123f3fbbb93bbda7) that [passed CI](https://github.com/olyaiy/bouncer/actions/runs/52379521541). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
+
+```sh
+cargo install --git https://github.com/olyaiy/bouncer --rev faccf086bfde8ccebca48ed3123f3fbbb93bbda7 --locked bouncer-cli
+```
 
 ## Download and verify
 
-This optional path requires published binary archives and `SHA256SUMS` on [GitHub Releases](https://github.com/olyaiy/bouncer/releases). If only source code is listed, use the source install above.
+For an independent check, this example pins both the tag and the commit for [v0.1.0](https://github.com/olyaiy/bouncer/releases/tag/v0.1.0). For another release, update both values after reviewing its source.
 
 Use a current [GitHub CLI](https://cli.github.com/) signed in with `gh auth login`. This Bash command selects the native archive, checks the GitHub Actions provenance of both files and verifies the checksum before extraction. It stops if `~/.local/bin/bouncer` already exists. It does not enable hooks or start a service.
 
@@ -46,14 +65,13 @@ echo "Installed $dest"
 BOUNCER
 ```
 
-If verification fails, stop and check the [release provenance](../SECURITY.md#release-verification). The macOS build has an ad hoc signature and has not been notarized by Apple. If macOS prevents it from running, you can [build from source](../README.md#get-started).
+If verification fails, stop and check the [release provenance](../SECURITY.md#release-verification). The macOS build has an ad hoc signature and has not been notarized by Apple. If macOS prevents it from running, you can [build from source](#build-from-source).
 
 ## Try it or enable protection
 
-Add `~/.local/bin` to your shell's PATH if necessary. The following commands update just this terminal and run a one-time scan without a cache.
+For the manual download only, add `~/.local/bin` to PATH if needed. For a one-time scan without changing your agents or starting a service, run the following command.
 
 ```sh
-export PATH="$HOME/.local/bin:$PATH"
 bouncer scan --no-cache
 ```
 

@@ -46,7 +46,12 @@ To build an archive, install cargo-about 0.9.3 with its CLI feature and run `car
 
 ## Publishing a release
 
-1. Match the Cargo version, install instructions and release notes. Review the source commit. An optional manual dispatch of the Release workflow tests and packages both architectures without creating a release.
-2. Push the matching `vX.Y.Z` tag on that commit. The workflow tests both packages on native runners, generates `SHA256SUMS`, attests all three assets and checks the signed bundle before uploading a draft. Confirm that CI and the tagged workflow both passed on the reviewed commit.
-3. Download the draft assets into a fresh directory. Check the filenames and run `shasum -a 256 --check --strict SHA256SUMS` or `sha256sum --check --strict SHA256SUMS`. Verify each asset using the [installation policy](install.md#download-and-verify) with the corresponding tag and `--source-digest` set to the full reviewed commit. Fetch the attestations from GitHub independently of the workflow's local bundle.
-4. Review the draft notes and publish after verification. Confirm that the public assets match the verified files and the published install instructions work.
+After updating `Cargo.toml` and `Cargo.lock` on main, push a matching stable version tag. For example, for version 0.1.1 run `git tag v0.1.1 && git push origin v0.1.1`. An optional `docs/releases/v0.1.1.md` supplies custom notes. Without one, GitHub generates them.
+
+1. [Release](../.github/workflows/release.yml) checks dependencies, formatting and lint, runs the tests, builds both native packages and tests the extracted binaries. It signs the two archives and `SHA256SUMS` with GitHub build attestations, verifies the bundle and creates a draft. A manual dispatch of Release only runs the build checks.
+2. [Publish](../.github/workflows/publish.yml) runs from main after the tagged build succeeds. It confirms the successful build for the tag and commit, downloads the draft and verifies all three attestations against the workflow, tag, commit and hosted runner policy. It checks both hashes before publishing, then verifies the public downloads again. The publisher never executes a downloaded binary.
+3. A separate job uses the verified hashes to update [olyaiy/homebrew-tap](https://github.com/olyaiy/homebrew-tap). The `homebrew` environment accepts only the main branch. Its `HOMEBREW_TAP_DEPLOY_KEY` is a write-enabled key scoped to the tap. The formula writer rejects downgrades and changed files for an existing version.
+
+If GitHub cannot assign a hosted runner, Publish can retry that job up to the fifth attempt. It does not retry failed tests or a user-canceled workflow. For a transient publication failure, rerun the failed job or run `gh workflow run publish.yml --ref main -f tag=vX.Y.Z` for an existing draft or release. This repeats verification and can repair a missed tap update without rebuilding or publishing a second release. Never move a published tag.
+
+Run `python3 scripts/test_release.py` for offline checks of release policy and formula updates.
