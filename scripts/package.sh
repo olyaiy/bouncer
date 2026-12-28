@@ -17,8 +17,8 @@ name="bouncer-v$version-$target"
 stage="$work/$name"
 mkdir "$stage"
 cp "${CARGO_TARGET_DIR:-target}/release/bouncer" "$stage/bouncer"
-cp LICENSE README.md "$stage/"
-cp -R docs "$stage/docs"
+cp LICENSE README.md SECURITY.md "$stage/"
+cp -R docs data "$stage/"
 cargo about generate --locked --offline --target "$target" -o "$stage/THIRD-PARTY-NOTICES.txt" scripts/notices.hbs
 grep -q 'skillguard ' "$stage/THIRD-PARTY-NOTICES.txt"
 "$stage/bouncer" --version

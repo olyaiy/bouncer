@@ -20,7 +20,7 @@ To test the actual host CLIs, install Claude Code and Codex, then run the follow
 python3 scripts/host_smoke.py target/release/bouncer
 ```
 
-The harness starts a local HTTP stub, uses temporary homes with only its own hooks and sets no live API credentials. In the disposable Codex invocation only, the test authorizes its own test hook for that process. No persistent trust settings are written. Blocked direct invocations must stop before any model request. Clean controls must reach the stub, which deliberately returns an error. For a Claude model-initiated Skill call, a synthetic streaming tool request must yield the Bouncer denial without disclosing the canary in the Skill body.
+The harness starts a local HTTP stub, uses temporary homes with only its own hooks and sets no live API credentials. In the disposable Codex invocation only, the test authorizes its own test hook for that process. No persistent trust settings are written. Blocked direct invocations must stop before any model request. Clean controls must reach the stub, which deliberately returns an error. For a Claude model-initiated Skill call and a Codex shell read, synthetic streaming tool requests must yield the Bouncer denial without disclosing the canary in the Skill body.
 
 The smoke test ran on Claude Code 2.1.358 and Codex CLI 0.180.0. Repeat it when either host changes its event contract. The synthetic CLI tests do not cover all desktop integrations or agent versions.
 
