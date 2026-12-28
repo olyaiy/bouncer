@@ -1,0 +1,27 @@
+# Design decisions
+
+## What Bouncer can promise
+
+The strongest point of control is an install that Bouncer owns. Read the candidate into a bounded snapshot outside the agent's search path, inspect it without running any part of it, and install only those bytes. Reject existing destinations. An external installer, a paste, or a clone can put text in front of a model before a filesystem notification arrives. A file watcher can report changes but cannot make those paths safe.
+
+Prefer a supported pre-use decision on each agent. Never return an unconditional permission grant on success. Leave other policies in force. A denial should identify a rule and location without reflecting untrusted instructions or secrets back to the model.
+
+- [Claude Code hooks](https://code.claude.com/docs/en/hooks) distinguish a model's Skill tool call (PreToolUse), a user's slash command (UserPromptExpansion), and injected commands (PreSkillShellCommand). Denying an injected command alone does not prevent the rest of the Skill loading. Descriptions, subagent preloading, plugin hooks and other discovery paths are separate concerns.
+- [Codex hooks](https://developers.openai.com/codex/hooks/) cover selected local tools and prompt events. There is no documented universal pre-load veto for every Skill. User hooks need trust, and hook timeouts can permit tool execution. Treat explicit mentions and recognizable tool arguments as partial coverage.
+- No hook is a sandbox. A process with the user's privileges can edit user settings, change files after inspection or stop the watcher. Limiting overrides in the CLI does not change that.
+
+## Local scanner
+
+Use [SkillGuard 0.1.6](https://github.com/duc99nd/skillguard) (MIT) through its in-memory Rust interface. It provides deterministic Unicode, prompt manipulation, credential and execution checks with no subprocess or remote service. Bouncer owns file access, resource limits, campaign indicators, confidence policy and reporting. Do not honor suppression comments supplied by a Skill. Never emit raw snippets.
+
+[Cisco Skill Scanner](https://github.com/cisco-ai-defense/skill-scanner) (Apache-2.0) offers deeper optional analyzers but requires a Python environment. [Skillward](https://github.com/coroboros/skillward) (Apache-2.0) orchestrates external tools. Prefer the single native binary for the time-critical path. Neither alternative is required at runtime.
+
+## Reputation
+
+The [skills.sh audit API](https://www.skills.sh/docs/api) keys reports by source and slug. Its documented response has no binding to a commit or local file digest. Providers can disagree. The service documents authentication requirements, although an anonymous query returned partner data during development. Report authorization failures and outages separately from a missing audit. Never infer that a cached pass authenticates a local copy.
+
+Keep ordinary local scans offline. Only request audits for explicit public coordinates. Do not infer public identifiers from local file content, remote URLs, the current repository, or environment credentials. Never send Skill bytes, prompts or local paths. Keep network access out of hook decisions.
+
+## Policy
+
+Capabilities such as network access or reading a credential path can be legitimate. Report isolated capabilities as information. Strong indicators, execution of hidden payloads and concrete combinations of dangerous behavior can stop a managed install or covered invocation. A read failure, resource limit or unsupported input is an incomplete scan, never a pass. Unknown popularity or absent audits alone are not grounds to deny a Skill.
