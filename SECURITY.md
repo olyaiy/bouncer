@@ -17,4 +17,4 @@ Include the Bouncer version, OS, agent version, installation path, expected deci
 
 ## Release verification
 
-For GitHub release archives produced by the tag workflow, verify the build attestation with `gh attestation verify ARCHIVE -R olyaiy/bouncer` before extraction. Check the archive against the release's SHA256SUMS as well. The attestation identifies the GitHub build workflow. It is separate from macOS Developer ID signing and notarization.
+Follow the [binary installation instructions](docs/install.md) to verify both the archive and `SHA256SUMS` against the repository, release workflow and tag before extraction. If you have independently reviewed a commit, add `--source-digest FULL_COMMIT_SHA` to each `gh attestation verify` invocation. A valid attestation identifies the GitHub build workflow. It does not establish the safety of the source code or provide macOS Developer ID signing and notarization.

@@ -15,15 +15,22 @@ A watcher can report a change after it happens. It cannot guarantee that an agen
 
 ## Get started
 
-Build with stable Rust, Cargo and your platform's native build tools. macOS needs Xcode Command Line Tools. On Linux install a C compiler and CMake. The login watcher uses launchd or systemd in your user session.
+**[Install a verified binary](docs/install.md)** for Apple Silicon macOS or Linux x86-64 with glibc. The [v0.1.0 release](https://github.com/olyaiy/bouncer/releases/tag/v0.1.0) includes both archives, third-party licenses and checksums. No Rust toolchain is needed.
+
+To build from source, use stable Rust and Cargo with Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
 
 ```sh
-cargo install --git https://github.com/olyaiy/bouncer --locked bouncer-cli
+cargo install --git https://github.com/olyaiy/bouncer --tag v0.1.0 --locked bouncer-cli
+```
+
+With either installation, enable protection for your user account and check its status.
+
+```sh
 bouncer init
 bouncer status
 ```
 
-`init` scans existing user Skills, backs up agent settings before merging hooks and starts the per-user watcher. It leaves existing Skills in place. To try it without changing agent settings or starting a service, run `bouncer scan --no-cache` instead.
+`init` scans existing user Skills, backs up agent settings before merging hooks and starts the per-user watcher through launchd or systemd. It leaves existing Skills in place. To try it without changing agent settings or starting a service, run `bouncer scan --no-cache` instead.
 
 **Restart your agent.** In Codex, open `/hooks` and review the Bouncer commands for `UserPromptSubmit` and `PreToolUse`. Trust them to enable enforcement. In Claude Code, use `/hooks` to confirm the handlers loaded. A configured hook can still be disabled or awaiting trust.
 

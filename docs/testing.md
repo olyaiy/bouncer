@@ -42,4 +42,11 @@ The first inventory took 197 ms. The watcher used 7 MiB of resident memory after
 
 Run `cargo audit` and `cargo deny check` after dependency changes. When changing rules or dependencies that affect verdicts, update the engine identity in `src/scan.rs` so old reports and CLI approvals are not reused. Update `Cargo.lock` deliberately.
 
-To build an archive, install cargo-about 0.9.3 with its CLI feature, then run `scripts/package.sh`. Verify the included license notices and check that the binary runs from a fresh extraction. The release workflow tests and packages the native runner architectures. A manual workflow dispatch builds test artifacts only. Pushing a matching version tag also publishes archives with checksums and GitHub artifact attestations.
+To build an archive, install cargo-about 0.9.3 with its CLI feature and run `cargo fetch --locked`, then `scripts/package.sh`. On a supported release host, run `scripts/smoke-package.sh PATH_TO_ARCHIVE` with Bash, jq and the native build tools installed. It extracts and executes the binary, checks the architecture and notices and tests both an allowed and a denied installation in a temporary home. Only run it on your own build or a verified archive.
+
+## Publishing a release
+
+1. Match the Cargo version, install instructions and release notes. Check that CI and a manual dispatch of the Release workflow pass on the commit you reviewed. The dispatch tests and packages both architectures without creating a release.
+2. Push the matching `vX.Y.Z` tag on that commit. The workflow tests both packages again, generates `SHA256SUMS`, attests all three assets and checks the signed bundle before uploading a draft.
+3. Download the draft assets into a fresh directory. Check the filenames and run `shasum -a 256 --check --strict SHA256SUMS` or `sha256sum --check --strict SHA256SUMS`. Verify each asset using the [installation policy](install.md#download-and-verify) with the corresponding tag and `--source-digest` set to the full reviewed commit. Fetch the attestations from GitHub independently of the workflow's local bundle.
+4. Review the draft notes and publish after verification. Confirm that the public assets match the verified files and the published install instructions work.
