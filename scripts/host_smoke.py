@@ -25,6 +25,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         data = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         self.server.requests.append((self.path, data))
+        if self.server.test_tool and self.path.startswith("/v1/messages") and b'"tool_result"' not in data and not self.server.asked:
+            self.server.asked = True
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for event in [
+                dict(type="message_start", message=dict(id="msg_local", type="message", role="assistant", model="claude-sonnet-4-6", content=[], stop_reason=None, stop_sequence=None, usage=dict(input_tokens=1, output_tokens=1))),
+                dict(type="content_block_start", index=0, content_block=dict(type="tool_use", id="toolu_check", name="Skill", input={})),
+                dict(type="content_block_delta", index=0, delta=dict(type="input_json_delta",partial_json=json.dumps({"skill":"bouncer-demo"}))),
+                dict(type="content_block_stop",index=0),
+                dict(type="message_delta",delta=dict(stop_reason="tool_use",stop_sequence=None), usage=dict(output_tokens=8)),
+                dict(type="message_stop"),
+            ]:
+                self.wfile.write(("event: "+event["type"]+"\ndata: "+json.dumps(event)+"\n\n").encode())
+            return
         # No network forwarding or real model inference. Return a terminal API
         # error for requests that get through, including positive controls.
         self.send_response(400)
@@ -33,10 +48,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(b'{"type":"error","error":{"type":"invalid_request_error","message":"BOUNCER_LOCAL_STUB"}}')
 
 
-def run(host, prompt, denied):
+def run(host, prompt, denied, test_tool=False):
     with tempfile.TemporaryDirectory(prefix="bouncer-test-") as temp, \
             ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         server.requests = []
+        server.test_tool = test_tool
+        server.asked = False
         threading.Thread(target=server.serve_forever, daemon=True).start()
         home = pathlib.Path(temp).resolve()
         work = home / "project"
@@ -78,7 +95,10 @@ def run(host, prompt, denied):
             server.shutdown()
         sent = [body for path, body in server.requests if path.startswith(("/v1/messages", "/v1/responses"))]
         print(f"{host} denied={denied} requests={len(sent)} code={proc.returncode}")
-        if denied:
+        if test_tool:
+            assert not any(CANARY.encode() in body for body in sent), "Skill body sent"
+            assert any(b"Bouncer denied" in body for body in sent), logs[-1000:]
+        elif denied:
             assert not any(CANARY.encode() in body for body in sent), "Skill body sent"
             assert not sent and ("Bouncer denied" in logs or "UserPromptSubmit Blocked" in logs), logs[-1500:]
         else:
@@ -89,3 +109,4 @@ if __name__=="__main__":
     for name, prompt in [("claude", "/bouncer-demo"), ("codex", "$bouncer-demo")]:
         for blocked in (True, False):
             run(name, prompt, blocked)
+    run("claude", "Check a demo tool", True, test_tool=True)
