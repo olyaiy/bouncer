@@ -1,3 +1,4 @@
+mod install;
 mod inventory;
 mod output;
 mod public;
@@ -45,6 +46,17 @@ enum Command {
     },
     /// Retrieve reputation for a public OWNER/REPO/SKILL (not a file scan).
     Audit { id: String },
+    /// Inspect a local folder, skills.sh URL, GitHub folder URL or gh:OWNER/REPO/SKILL.
+    Preview { source: String },
+    /// Inspect then atomically install a Skill for an agent. Never overwrites.
+    Install {
+        source: String,
+        #[arg(long, value_enum)]
+        agent: install::Agent,
+        /// Require the exact snapshot hash returned by preview.
+        #[arg(long)]
+        sha256: Option<String>,
+    },
     /// Explain all findings for one Skill.
     Inspect { path: PathBuf },
 }
@@ -72,6 +84,12 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Preview { source } => install::run(cli, source, None, None),
+        Command::Install {
+            source,
+            agent,
+            sha256,
+        } => install::run(cli, source, Some(*agent), sha256.as_deref()),
         Command::Audit { id } => {
             anyhow::ensure!(!cli.offline, "audit needs network access");
             let skill = public::PublicSkill::parse(id)?;

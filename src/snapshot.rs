@@ -188,6 +188,10 @@ impl Snapshot {
         builder.finish()
     }
 
+    pub fn files(&self) -> &BTreeMap<String, SkillFile> {
+        &self.files
+    }
+
     pub fn file_count(&self) -> usize {
         self.files.len()
     }
