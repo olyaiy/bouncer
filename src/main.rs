@@ -4,6 +4,8 @@ mod integration;
 mod inventory;
 mod output;
 mod public;
+mod service;
+mod setup;
 mod state;
 mod watch;
 
@@ -38,6 +40,25 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Scan installed Skills, configure supported agents, and start a login watcher.
+    Init {
+        /// Select specific agents instead of detecting existing user settings.
+        #[arg(long, value_enum, conflicts_with = "no_hooks")]
+        agent: Vec<hook::Host>,
+        /// Skip agent settings changes.
+        #[arg(long)]
+        no_hooks: bool,
+        /// Skip registering the per-user background service.
+        #[arg(long)]
+        no_service: bool,
+    },
+    /// Remove managed hooks and the service. Leave Skills, backups and the binary intact.
+    Uninstall,
+    /// Manage the login watcher (macOS launchd or Linux systemd --user).
+    Service {
+        #[arg(value_enum)]
+        action: service::Action,
+    },
     /// Monitor user Skill directories in the foreground. JSON mode emits one object per event.
     Watch {
         #[arg(long)]
@@ -106,6 +127,13 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Init {
+            agent,
+            no_hooks,
+            no_service,
+        } => setup::run(cli, agent, *no_hooks, *no_service, false, cache),
+        Command::Uninstall => setup::run(cli, &[], false, false, true, cache),
+        Command::Service { action } => service::run(*action, cli.json),
         Command::Watch { root } => watch::run(root, cache, cli.json),
         Command::Status => {
             let (running, journal) = watch::status()?;

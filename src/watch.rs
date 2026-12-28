@@ -13,7 +13,7 @@ use serde_json::json;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs::{File, OpenOptions, TryLockError},
-    io::Write,
+    io::{Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{
@@ -89,11 +89,16 @@ pub fn status() -> Result<(bool, Option<Journal>)> {
         Err(TryLockError::Error(e)) => return Err(e.into()),
     };
     let path = root.join("watch.json");
-    let journal = if path.try_exists()? {
+    let mut journal: Option<Journal> = if path.try_exists()? {
         Some(state::read_json(&path, 16 * 1024 * 1024)?)
     } else {
         None
     };
+    if running {
+        let mut owner = String::new();
+        file.take(32).read_to_string(&mut owner)?;
+        journal = journal.filter(|j| owner.trim() == j.pid.to_string());
+    }
     Ok((running, journal))
 }
 
@@ -330,9 +335,11 @@ fn related(a: &Path, b: &Path) -> bool {
 pub fn run(requested: &[PathBuf], cache: Cache, as_json: bool) -> Result<u8> {
     let state = state::root()?;
     state::private_dir(&state)?;
-    let lock = lock_file(&state)?;
+    let mut lock = lock_file(&state)?;
     lock.try_lock()
         .context("a Bouncer watcher is already running")?;
+    lock.set_len(0)?;
+    writeln!(lock, "{}", std::process::id())?;
     let state = state.canonicalize()?;
     let requested = if requested.is_empty() {
         inventory::user_roots()?
