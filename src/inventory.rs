@@ -114,6 +114,12 @@ fn visit(
             continue;
         }
         let path = entry.path();
+        if path.to_str().is_none() {
+            inventory
+                .issues
+                .push(format!("Unsupported non-UTF-8 entry {path:?}"));
+            continue;
+        }
         let kind = entry.file_type()?;
         if kind.is_symlink() {
             if path.join("SKILL.md").is_file() {

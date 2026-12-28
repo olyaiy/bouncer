@@ -5,6 +5,7 @@ mod inventory;
 mod output;
 mod public;
 mod state;
+mod watch;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -37,6 +38,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Monitor user Skill directories in the foreground. JSON mode emits one object per event.
+    Watch {
+        #[arg(long)]
+        root: Vec<PathBuf>,
+    },
+    /// Show the watcher, most recent scan and configured hooks.
+    Status,
     /// Manage agent hooks. Codex asks for trust in /hooks.
     Hooks {
         #[arg(value_enum)]
@@ -98,6 +106,46 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Watch { root } => watch::run(root, cache, cli.json),
+        Command::Status => {
+            let (running, journal) = watch::status()?;
+            let hooks = [hook::Host::Claude, hook::Host::Codex]
+                .map(|h| integration::configure(h, integration::Action::Status))
+                .into_iter()
+                .collect::<Result<Vec<_>>>()?;
+            if cli.json {
+                json(&serde_json::json!({"running":running,"last_scan":journal,"hooks":hooks}))?;
+            } else {
+                println!(
+                    "Bouncer · Watcher {}",
+                    if running { "running" } else { "stopped" }
+                );
+                if let Some(j) = journal {
+                    println!(
+                        "  Last scan · {} roots · {} Skills · {} need attention",
+                        j.roots.len(),
+                        j.skills.len(),
+                        j.attention()
+                    );
+                    for (path, entry) in &j.skills {
+                        if cli.verbose || entry.verdict.is_none_or(bouncer::Verdict::denies) {
+                            println!(
+                                "  {}  {}",
+                                entry.verdict.map_or("incomplete", |v| v.label()),
+                                printable(&path.to_string_lossy())
+                            );
+                        }
+                    }
+                    for issue in &j.issues {
+                        println!("  {}", printable(issue));
+                    }
+                }
+                for h in hooks {
+                    h.display();
+                }
+            }
+            Ok(0)
+        }
         Command::Hook { .. } => unreachable!(),
         Command::Hooks { action, agent } => integration::run(*action, agent, cli.json),
         Command::Preview { source } => install::run(cli, source, None, None),
