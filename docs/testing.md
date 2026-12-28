@@ -46,7 +46,7 @@ To build an archive, install cargo-about 0.9.3 with its CLI feature and run `car
 
 ## Publishing a release
 
-1. Match the Cargo version, install instructions and release notes. Check that CI and a manual dispatch of the Release workflow pass on the commit you reviewed. The dispatch tests and packages both architectures without creating a release.
-2. Push the matching `vX.Y.Z` tag on that commit. The workflow tests both packages again, generates `SHA256SUMS`, attests all three assets and checks the signed bundle before uploading a draft.
+1. Match the Cargo version, install instructions and release notes. Review the source commit. An optional manual dispatch of the Release workflow tests and packages both architectures without creating a release.
+2. Push the matching `vX.Y.Z` tag on that commit. The workflow tests both packages on native runners, generates `SHA256SUMS`, attests all three assets and checks the signed bundle before uploading a draft. Confirm that CI and the tagged workflow both passed on the reviewed commit.
 3. Download the draft assets into a fresh directory. Check the filenames and run `shasum -a 256 --check --strict SHA256SUMS` or `sha256sum --check --strict SHA256SUMS`. Verify each asset using the [installation policy](install.md#download-and-verify) with the corresponding tag and `--source-digest` set to the full reviewed commit. Fetch the attestations from GitHub independently of the workflow's local bundle.
 4. Review the draft notes and publish after verification. Confirm that the public assets match the verified files and the published install instructions work.

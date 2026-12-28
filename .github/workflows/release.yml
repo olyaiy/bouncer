@@ -12,7 +12,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, ubuntu-latest]
+        # Use explicit native images. Keep the Linux glibc baseline low
+        # and build on Apple Silicon independently of the latest macOS CI image.
+        os: [macos-15, ubuntu-22.04]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:

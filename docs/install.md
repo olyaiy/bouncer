@@ -36,9 +36,10 @@ else
   sha256sum --check --strict --ignore-missing SHA256SUMS
 fi
 tar -xzf "$name.tar.gz"
+"$name/bouncer" --version
 mkdir -p "$HOME/.local/bin"
 install -m 0755 "$name/bouncer" "$dest"
-"$dest" --version
+echo "Installed $dest"
 BOUNCER
 ```
 
