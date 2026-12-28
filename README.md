@@ -84,6 +84,7 @@ Only one watcher runs per Bouncer home. Stop the login service with `bouncer ser
 - [Coverage by agent and installation path](docs/coverage.md)
 - [Policy, local data, commands and troubleshooting](docs/operations.md)
 - [Threat model and detection sources](docs/design.md)
+- [Rust library and CLI integration](docs/integration.md)
 - [Benchmarks and verification](docs/testing.md)
 - [Security reports](SECURITY.md)
 
