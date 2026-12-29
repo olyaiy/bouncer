@@ -59,9 +59,7 @@ pub fn run(
     let mut batch = None;
     if !remove {
         if hooks.is_empty() && !cli.json {
-            println!(
-                "No agent hooks selected or detected. Only monitored folders will be checked."
-            );
+            println!("No agent hooks selected or detected. Agent-side enforcement is inactive.");
         }
         let results = Batch::scan(inventory::discover(&inventory::user_roots()?), &cache);
         if !cli.json {

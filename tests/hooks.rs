@@ -266,3 +266,38 @@ fn overrides_are_disabled_by_default_and_bound_to_the_whole_skill() {
     );
     assert_eq!(request()["decision"], "block");
 }
+
+#[test]
+fn installation_rewrite_is_literal_and_preserves_other_tool_fields() {
+    let s = Sandbox::new();
+    for host in ["claude", "codex"] {
+        let response = event(
+            &s,
+            host,
+            json!({"hook_event_name":"PreToolUse","tool_name":"Bash","tool_input":{"command":"npx skills add './my collection' --skill '*' -a claude-code","timeout":15000}}),
+        );
+        let output = &response["hookSpecificOutput"];
+        let tokens = shlex::split(output["updatedInput"]["command"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            fs::canonicalize(&tokens[0]).unwrap(),
+            fs::canonicalize(env!("CARGO_BIN_EXE_bouncer")).unwrap()
+        );
+        assert_eq!(
+            tokens[1..],
+            [
+                "skills",
+                "add",
+                "./my collection",
+                "--skill",
+                "*",
+                "-a",
+                "claude-code"
+            ]
+        );
+        assert_eq!(output["updatedInput"]["timeout"], 15000);
+        if host == "claude" {
+            assert!(output.get("permissionDecision").is_none());
+        }
+        assert_eq!(s.json(&["scan"], 0)["summary"]["passed"], 0);
+    }
+}

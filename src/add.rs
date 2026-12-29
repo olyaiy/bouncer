@@ -73,7 +73,26 @@ impl Source {
             );
             format!("gh:{input}")
         };
-        let skill = PublicSkill::parse(&source)?;
+        let skill = if let Some((repo, suffix)) = source.rsplit_once('@') {
+            ensure!(
+                repo.starts_with("gh:") && repo.matches('/').count() == 1 && valid_name(suffix),
+                "unsupported source suffix"
+            );
+            let mut skill = PublicSkill::parse(repo)?;
+            if (suffix.len() == 40 && suffix.bytes().all(|b| b.is_ascii_hexdigit()))
+                || suffix
+                    .strip_prefix('v')
+                    .is_some_and(|v| v.starts_with(|c: char| c.is_ascii_digit()))
+            {
+                skill.revision = suffix.into();
+            } else {
+                skill.slug = suffix.into();
+                skill.folder = None;
+            }
+            skill
+        } else {
+            PublicSkill::parse(&source)?
+        };
         let collection = skill.folder.as_deref() == Some("") && !input.ends_with("/SKILL.md");
         let (code, body) = public::get(
             &format!(
@@ -358,11 +377,18 @@ impl Add {
                 });
             }
             if !cli.json {
-                let unknown = signals.values().filter(|s| **s == Signal::Unknown).count();
-                let warnings = signals.values().filter(|s| **s == Signal::Warning).count();
-                println!(
-                    "skills.sh · {unknown} unknown · {warnings} warnings · reputation is not version-specific"
-                );
+                for (name, signal) in &signals {
+                    if matches!(signal, Signal::Warning | Signal::Unknown) {
+                        println!(
+                            "skills.sh · {name} · {}",
+                            if *signal == Signal::Warning {
+                                "warning"
+                            } else {
+                                "reputation unknown"
+                            }
+                        );
+                    }
+                }
             }
         }
         let mut installed = Vec::new();
@@ -396,7 +422,20 @@ impl Add {
                 );
             }
         } else {
-            println!("Bouncer · {count} allowed · installation complete");
+            let pass = reports
+                .iter()
+                .filter(|c| {
+                    c.report
+                        .as_ref()
+                        .is_some_and(|r| r.verdict == bouncer::Verdict::Pass)
+                })
+                .count();
+            if pass == count && signals.values().all(|s| *s == Signal::NoAlerts) {
+                println!("Bouncer · {pass} passed · no threats detected");
+            } else {
+                println!("Bouncer · {count} allowed · {pass} passed without local findings");
+            }
+            println!("Bouncer · installation complete");
             for path in installed {
                 println!("  {}", output::printable(&path.to_string_lossy()));
             }

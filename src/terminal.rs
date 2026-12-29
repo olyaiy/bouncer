@@ -47,7 +47,7 @@ fn targets(home: &Path, remove: bool) -> Result<Vec<PathBuf>> {
             files.push(
                 login
                     .iter()
-                    .find(|p| p.exists())
+                    .find(|p| p.exists() || p.is_symlink())
                     .unwrap_or(&login[0])
                     .clone(),
             );
@@ -172,6 +172,9 @@ pub fn configure(action: Action) -> Result<Terminal> {
         return Ok(result);
     }
     if !remove && result.profiles.is_empty() {
+        return Ok(result);
+    }
+    if remove && result.profiles.is_empty() && !script.try_exists()? {
         return Ok(result);
     }
     state::private_dir(&root)?;

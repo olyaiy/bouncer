@@ -53,6 +53,7 @@ pub fn project_roots(cwd: &Path) -> Vec<PathBuf> {
                 ".opencode/skills",
                 ".windsurf/skills",
                 ".pi/skills",
+                ".hermes/skills",
             ]
             .map(|p| parent.join(p)),
         );

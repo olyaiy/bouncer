@@ -45,3 +45,20 @@ test "$rc" -eq 1
 jq -e '.denied == true and .local.verdict == "review"' result.json > /dev/null
 test ! -e "$HOME/.agents/skills/flagged"
 echo "Verified $name"
+
+# Exercise the user's normal command without invoking npm or touching a real profile.
+export SHELL=/bin/bash
+"$bin" init --no-service --agent claude --agent codex
+mkdir project
+(
+  cd project
+  source "$HOME/.bashrc"
+  npx skills add ../ordinary --offline --agent codex -y
+  cmp ../ordinary/SKILL.md .agents/skills/ordinary/SKILL.md
+  rc=0
+  npx skills add ../flagged --offline --agent codex -y || rc=$?
+  test "$rc" -eq 1
+  test ! -e .agents/skills/flagged
+)
+"$bin" shell remove
+test ! -e "$HOME/.bashrc"
