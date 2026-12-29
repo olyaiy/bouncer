@@ -26,6 +26,7 @@ pub enum Agent {
     Opencode,
     Windsurf,
     Pi,
+    #[value(alias = "hermes-agent")]
     Hermes,
     Openclaw,
 }
@@ -130,8 +131,13 @@ pub(crate) fn stage(root: &Path, slug: &str, snapshot: &Snapshot) -> Result<Stag
     let stage = tempfile::Builder::new()
         .prefix(".bouncer-stage-")
         .tempdir_in(root.parent().context("invalid destination")?)?;
+    write_snapshot(stage.path(), snapshot)?;
+    Ok(Staged { stage, dest })
+}
+
+pub(crate) fn write_snapshot(dir: &Path, snapshot: &Snapshot) -> Result<()> {
     for (path, entry) in snapshot.files() {
-        let file = stage.path().join(path);
+        let file = dir.join(path);
         if let Some(dir) = file.parent() {
             fs::create_dir_all(dir)?;
         }
@@ -143,10 +149,10 @@ pub(crate) fn stage(root: &Path, slug: &str, snapshot: &Snapshot) -> Result<Stag
         handle.write_all(&entry.bytes)?;
     }
     ensure!(
-        Snapshot::read(stage.path())?.digest() == snapshot.digest(),
+        Snapshot::read(dir)?.digest() == snapshot.digest(),
         "staged files differ from inspected files"
     );
-    Ok(Staged { stage, dest })
+    Ok(())
 }
 
 pub fn run(

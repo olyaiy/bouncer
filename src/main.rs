@@ -1,3 +1,4 @@
+mod add;
 mod hook;
 mod install;
 mod integration;
@@ -41,6 +42,12 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Transport for checked shell and agent installs.
+    #[command(hide = true)]
+    Skills {
+        #[command(subcommand)]
+        action: add::Action,
+    },
     /// Approve an exact review result only if agent overrides are enabled.
     Approve {
         path: PathBuf,
@@ -134,6 +141,9 @@ fn run(cli: &Cli) -> Result<u8> {
         Cache::open().unwrap_or_default()
     };
     match &cli.command {
+        Command::Skills {
+            action: add::Action::Add(add),
+        } => add.run(cli),
         Command::Approve { path, sha256 } => policy::approve(path, sha256, cli.json),
         Command::Init {
             agent,
