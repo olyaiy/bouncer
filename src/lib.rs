@@ -20,6 +20,6 @@ mod archive;
 mod scan;
 mod snapshot;
 
-pub use archive::github_snapshot;
+pub use archive::{GithubArchive, github_snapshot};
 pub use scan::{ENGINE, Finding, Report, Verdict, scan};
 pub use snapshot::{SkillFile, Snapshot, skill_directory};

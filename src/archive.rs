@@ -9,57 +9,88 @@ use tar::Archive;
 const MAX_EXPANDED: usize = 128 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRIES: usize = 50_000;
 
-pub fn github_snapshot(gzip: &[u8], slug: &str, folder: Option<&str>) -> Result<Snapshot> {
-    let mut tar = Vec::new();
-    GzDecoder::new(gzip)
-        .take(MAX_EXPANDED as u64 + 1)
-        .read_to_end(&mut tar)?;
-    ensure!(
-        tar.len() <= MAX_EXPANDED,
-        "repository too large to inspect, scan a local Skill instead"
-    );
-    let mut selected = None;
-    for (n, entry) in Archive::new(tar.as_slice()).entries()?.enumerate() {
-        ensure!(n < MAX_ARCHIVE_ENTRIES, "too many repository entries");
-        let entry = entry?;
-        let name = entry.path_bytes();
-        let Some(path) = std::str::from_utf8(&name)?.strip_suffix("/SKILL.md") else {
-            continue;
-        };
-        // GitHub adds one root component, e.g. repo-HEAD.
-        let (_, relative) = path.split_once('/').unwrap_or((path, ""));
-        if folder.map_or_else(
-            || relative.rsplit('/').next() == Some(slug),
-            |f| relative == f,
-        ) {
-            ensure!(
-                selected.is_none(),
-                "ambiguous Skill name, specify an exact GitHub directory URL"
-            );
-            selected = Some(format!("{path}/"));
-        }
-    }
-    let prefix =
-        selected.context("no matching directory with SKILL.md in the public repository")?;
-    let mut builder = Builder::default();
-    for entry in Archive::new(tar.as_slice()).entries()? {
-        let entry = entry?;
-        let raw = entry.path_bytes().into_owned();
-        let Some(path) = std::str::from_utf8(&raw)?.strip_prefix(&prefix) else {
-            continue;
-        };
-        let kind = entry.header().entry_type();
-        if kind.is_dir() {
-            continue;
-        }
+/// One bounded expansion for both discovery and inspection of selected Skills.
+pub struct GithubArchive {
+    tar: Vec<u8>,
+    folders: std::collections::BTreeMap<String, String>,
+}
+
+impl GithubArchive {
+    pub fn read(gzip: &[u8]) -> Result<Self> {
+        let mut tar = Vec::new();
+        GzDecoder::new(gzip)
+            .take(MAX_EXPANDED as u64 + 1)
+            .read_to_end(&mut tar)?;
         ensure!(
-            kind.is_file(),
-            "refusing link or special archive entry {path:?}"
+            tar.len() <= MAX_EXPANDED,
+            "repository too large to inspect, scan a local Skill instead"
         );
-        let executable = entry.header().mode()? & 0o111 != 0;
-        builder.add(path, executable, entry)?;
+        let mut folders = std::collections::BTreeMap::new();
+        for (n, entry) in Archive::new(tar.as_slice()).entries()?.enumerate() {
+            ensure!(n < MAX_ARCHIVE_ENTRIES, "too many repository entries");
+            let entry = entry?;
+            let name = entry.path_bytes();
+            let Some(path) = std::str::from_utf8(&name)?.strip_suffix("/SKILL.md") else {
+                continue;
+            };
+            let (_, relative) = path.split_once('/').unwrap_or((path, ""));
+            ensure!(
+                folders
+                    .insert(relative.into(), format!("{path}/"))
+                    .is_none(),
+                "duplicate Skill manifest"
+            );
+        }
+        Ok(Self { tar, folders })
     }
-    builder.finish()
+
+    pub fn folders(&self) -> impl Iterator<Item = &str> {
+        self.folders.keys().map(String::as_str)
+    }
+
+    pub fn snapshot(&self, folder: &str) -> Result<Snapshot> {
+        let prefix = self
+            .folders
+            .get(folder)
+            .context("no matching directory with SKILL.md in the public repository")?;
+        let mut builder = Builder::default();
+        for entry in Archive::new(self.tar.as_slice()).entries()? {
+            let entry = entry?;
+            let raw = entry.path_bytes().into_owned();
+            let Some(path) = std::str::from_utf8(&raw)?.strip_prefix(prefix.as_str()) else {
+                continue;
+            };
+            let kind = entry.header().entry_type();
+            if kind.is_dir() {
+                continue;
+            }
+            ensure!(
+                kind.is_file(),
+                "refusing link or special archive entry {path:?}"
+            );
+            let executable = entry.header().mode()? & 0o111 != 0;
+            builder.add(path, executable, entry)?;
+        }
+        builder.finish()
+    }
+}
+
+pub fn github_snapshot(gzip: &[u8], slug: &str, folder: Option<&str>) -> Result<Snapshot> {
+    let archive = GithubArchive::read(gzip)?;
+    if let Some(folder) = folder {
+        return archive.snapshot(folder);
+    }
+    let mut selected = archive
+        .folders()
+        .filter(|path| path.rsplit('/').next() == Some(slug));
+    let folder = selected
+        .next()
+        .context("no matching directory with SKILL.md in the public repository")?;
+    ensure!(
+        selected.next().is_none(),
+        "ambiguous Skill name, specify an exact GitHub directory URL"
+    );
+    archive.snapshot(folder)
 }
 
 #[cfg(test)]

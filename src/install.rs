@@ -17,9 +17,11 @@ use std::{
 
 #[derive(Clone, Copy, Debug, ValueEnum)]
 pub enum Agent {
+    #[value(alias = "claude-code")]
     Claude,
     Codex,
     Cursor,
+    #[value(alias = "gemini-cli")]
     Gemini,
     Opencode,
     Windsurf,
@@ -94,7 +96,27 @@ impl Candidate {
 
 // Stage outside the directory searched by agents. Never copy the original
 // tree after approval: write the exact bytes held by the scanner.
-fn publish(root: &Path, slug: &str, snapshot: &Snapshot) -> Result<PathBuf> {
+pub(crate) struct Staged {
+    stage: tempfile::TempDir,
+    dest: PathBuf,
+}
+
+impl Staged {
+    pub(crate) fn publish(self) -> Result<PathBuf> {
+        renameat_with(
+            CWD,
+            self.stage.path(),
+            CWD,
+            &self.dest,
+            RenameFlags::NOREPLACE,
+        )
+        .context("cannot publish Skill without replacing an existing path")?;
+        Ok(self.dest)
+    }
+}
+
+pub(crate) fn stage(root: &Path, slug: &str, snapshot: &Snapshot) -> Result<Staged> {
+    ensure!(valid_name(slug), "invalid Skill name");
     let dest = root.join(slug);
     ensure!(
         !dest.try_exists()? && !dest.is_symlink(),
@@ -124,9 +146,7 @@ fn publish(root: &Path, slug: &str, snapshot: &Snapshot) -> Result<PathBuf> {
         Snapshot::read(stage.path())?.digest() == snapshot.digest(),
         "staged files differ from inspected files"
     );
-    renameat_with(CWD, stage.path(), CWD, &dest, RenameFlags::NOREPLACE)
-        .context("cannot publish Skill without replacing an existing path")?;
-    Ok(dest)
+    Ok(Staged { stage, dest })
 }
 
 pub fn run(
@@ -148,11 +168,9 @@ pub fn run(
     let approved = policy.accepts(&report);
     let denied = (report.verdict.denies() && !approved) || signal == Some(Signal::HighRisk);
     let destination = match agent {
-        Some(agent) if !denied => Some(publish(
-            &agent.destination()?,
-            &candidate.slug,
-            &candidate.snapshot,
-        )?),
+        Some(agent) if !denied => {
+            Some(stage(&agent.destination()?, &candidate.slug, &candidate.snapshot)?.publish()?)
+        }
         _ => None,
     };
     let check = Check {
