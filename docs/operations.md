@@ -24,6 +24,32 @@ npx skills add ./my-skill --global -a codex --offline
 
 Bouncer backs up edited profiles in its private backups directory. Zsh uses `.zshrc` under `ZDOTDIR` or home. Bash uses `.bashrc` and the first login profile. Both source the managed `terminal.sh`. Unsupported shells, pre-existing aliases or functions, version-specific npm launchers, direct executable paths and scripts that skip startup files may bypass the shell integration. A watcher can report writes in monitored directories afterwards. Run `bouncer init` after upgrading to refresh executable paths.
 
+## Install a reviewed snapshot
+
+To check one public Skill before deciding whether to install it, run the preview first.
+
+```sh
+bouncer preview https://skills.sh/anthropics/skills/frontend-design
+```
+
+If you accept the result, replace `HASH_FROM_PREVIEW` with the 64-character SHA-256 printed by the preview. This example installs into your user-level Claude Code directory.
+
+```sh
+bouncer install gh:anthropics/skills/frontend-design --agent claude --sha256 HASH_FROM_PREVIEW
+```
+
+Bouncer stops if the snapshot changed between commands. Matching the hash does not waive a finding. For a local folder, use `bouncer install ./my-skill --agent codex --offline`.
+
+## Understand scan results
+
+| Result | Default behavior | Scan exit code |
+| --- | --- | --- |
+| Pass | Allow. No matching indicators. | 0 |
+| Info | Allow and report a capability worth noting. | 0 |
+| Review | Stop for inspection. You can approve the exact reviewed snapshot. | 1 |
+| Block | Stop. Review approvals cannot override a block. | 1 |
+| Incomplete | Stop. Bouncer could not inspect the full input. | 2 |
+
 ## Policy
 
 The user config is `~/.bouncer/config.json`. `init` creates it with these defaults.
