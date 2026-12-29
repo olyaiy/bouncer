@@ -102,7 +102,21 @@ pub fn hosts(selected: &[Host], action: Action) -> Result<Vec<Host>> {
     }
     let mut agents = vec![];
     for host in [Host::Claude, Host::Codex] {
-        if action == Action::Status || host.path()?.parent().is_some_and(|d| d.is_dir()) {
+        let installed = action == Action::Install
+            && env::var_os("PATH").is_some_and(|paths| {
+                env::split_paths(&paths)
+                    .filter(|p| p.is_absolute())
+                    .any(|p| {
+                        use std::os::unix::fs::PermissionsExt;
+                        p.join(host.name())
+                            .metadata()
+                            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+                    })
+            });
+        if installed
+            || action == Action::Status
+            || host.path()?.parent().is_some_and(|d| d.is_dir())
+        {
             agents.push(host);
         }
     }

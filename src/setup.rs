@@ -14,6 +14,7 @@ pub fn run(
     selected: &[Host],
     no_hooks: bool,
     no_service: bool,
+    no_shell: bool,
     remove: bool,
     cache: Cache,
 ) -> Result<u8> {
@@ -24,6 +25,15 @@ pub fn run(
         Action::Remove
     } else {
         Action::Install
+    };
+    let shell = if no_shell {
+        None
+    } else {
+        let result = crate::terminal::configure(action)?;
+        if !cli.json {
+            result.display(action);
+        }
+        Some(result)
     };
     let mut hooks = vec![];
     if !no_hooks {
@@ -84,7 +94,7 @@ pub fn run(
     let code = batch.as_ref().map_or(0, Batch::code);
     if cli.json {
         output::json(
-            &serde_json::json!({"hooks":hooks,"inventory":batch,"service_file":service,"removed":remove}),
+            &serde_json::json!({"shell":shell,"hooks":hooks,"inventory":batch,"service_file":service,"removed":remove}),
         )?;
     }
     Ok(code)

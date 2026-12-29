@@ -9,6 +9,7 @@ mod public;
 mod service;
 mod setup;
 mod state;
+mod terminal;
 mod watch;
 
 use anyhow::Result;
@@ -65,8 +66,16 @@ enum Command {
         /// Skip registering the per-user background service.
         #[arg(long)]
         no_service: bool,
+        /// Skip Bash and Zsh startup file changes.
+        #[arg(long)]
+        no_shell: bool,
     },
-    /// Remove managed hooks and the service. Leave Skills, backups and the binary intact.
+    /// Manage checked Skills commands in Bash or Zsh.
+    Shell {
+        #[arg(value_enum)]
+        action: integration::Action,
+    },
+    /// Remove managed hooks, terminal integration and the service. Leave Skills, backups and the binary intact.
     Uninstall,
     /// Manage the login watcher (macOS launchd or Linux systemd --user).
     Service {
@@ -149,18 +158,31 @@ fn run(cli: &Cli) -> Result<u8> {
             agent,
             no_hooks,
             no_service,
-        } => setup::run(cli, agent, *no_hooks, *no_service, false, cache),
-        Command::Uninstall => setup::run(cli, &[], false, false, true, cache),
+            no_shell,
+        } => setup::run(cli, agent, *no_hooks, *no_service, *no_shell, false, cache),
+        Command::Shell { action } => {
+            let result = terminal::configure(*action)?;
+            if cli.json {
+                json(&result)?;
+            } else {
+                result.display(*action);
+            }
+            Ok(0)
+        }
+        Command::Uninstall => setup::run(cli, &[], false, false, false, true, cache),
         Command::Service { action } => service::run(*action, cli.json),
         Command::Watch { root } => watch::run(root, cache, cli.json),
         Command::Status => {
             let (running, journal) = watch::status()?;
+            let shell = terminal::configure(integration::Action::Status)?;
             let hooks = [hook::Host::Claude, hook::Host::Codex]
                 .map(|h| integration::configure(h, integration::Action::Status))
                 .into_iter()
                 .collect::<Result<Vec<_>>>()?;
             if cli.json {
-                json(&serde_json::json!({"running":running,"last_scan":journal,"hooks":hooks}))?;
+                json(
+                    &serde_json::json!({"running":running,"last_scan":journal,"hooks":hooks,"shell":shell}),
+                )?;
             } else {
                 println!(
                     "Bouncer · Watcher {}",
@@ -186,6 +208,7 @@ fn run(cli: &Cli) -> Result<u8> {
                         println!("  {}", printable(issue));
                     }
                 }
+                shell.display(integration::Action::Status);
                 for h in hooks {
                     h.display();
                 }
