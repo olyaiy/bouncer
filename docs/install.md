@@ -15,15 +15,15 @@ To update an existing Homebrew install, run `brew update` and `brew upgrade olya
 
 ## Build from source
 
-Install from the [v0.2.0 tag](https://github.com/olyaiy/bouncer/tree/v0.2.0). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
+Install the [exact v0.2.0 source](https://github.com/olyaiy/bouncer/tree/9cb6ccf7137fc2016da79d2643c00c67b25f0e68) that [passed CI](https://github.com/olyaiy/bouncer/actions/runs/52635123458). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
 
 ```sh
-cargo install --git https://github.com/olyaiy/bouncer --tag v0.2.0 --locked bouncer-cli
+cargo install --git https://github.com/olyaiy/bouncer --rev 9cb6ccf7137fc2016da79d2643c00c67b25f0e68 --locked bouncer-cli
 ```
 
 ## Download and verify
 
-This example resolves the source commit for [v0.2.0](https://github.com/olyaiy/bouncer/releases/tag/v0.2.0). For independent verification, set `sha` to the full commit ID you reviewed.
+This example pins the tag and commit for [v0.2.0](https://github.com/olyaiy/bouncer/releases/tag/v0.2.0). For another release, update both values after reviewing its source.
 
 Use a current [GitHub CLI](https://cli.github.com/) signed in with `gh auth login`. This Bash command selects the native archive, checks the GitHub Actions provenance of both files and verifies the checksum before extraction. It stops if `~/.local/bin/bouncer` already exists. It does not enable hooks or start a service.
 
@@ -32,7 +32,7 @@ bash <<'BOUNCER'
 set -eu
 repo=olyaiy/bouncer
 tag=v0.2.0
-sha=$(gh api "repos/$repo/commits/$tag" --jq .sha)
+sha=9cb6ccf7137fc2016da79d2643c00c67b25f0e68
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) target=aarch64-apple-darwin ;;
   Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
