@@ -82,10 +82,27 @@ fn codex_mentions_aliases_and_visible_paths_are_checked() {
         bash("cat ~/.agents/skills/demo/SKILL.md")["hookSpecificOutput"]["permissionDecision"],
         "deny"
     );
-    assert_eq!(
-        bash("npx -y skills@latest add example/project --yes")["hookSpecificOutput"]["permissionDecision"],
-        "deny"
+    let updated = bash("npx -y skills@latest add example/project --yes");
+    assert_eq!(updated["hookSpecificOutput"]["permissionDecision"], "allow");
+    assert!(
+        updated["hookSpecificOutput"]["updatedInput"]["command"]
+            .as_str()
+            .unwrap()
+            .ends_with(" skills add example/project --yes")
     );
+    for cmd in [
+        "npx skills update",
+        "npx skills use foo/bar",
+        "npx skills add repo/foo && echo test",
+        "npx skills add $URL",
+        "npx skills@1.2.3 add foo/bar",
+    ] {
+        assert_eq!(
+            bash(cmd)["hookSpecificOutput"]["permissionDecision"],
+            "deny",
+            "{cmd}"
+        );
+    }
     for cmd in [
         "git status",
         "npx skills list",

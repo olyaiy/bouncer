@@ -42,7 +42,10 @@ class Handler(BaseHTTPRequestHandler):
                 "call_id": "call_test",
                 "id": "fc_test",
                 "arguments": json.dumps(
-                    {"cmd": "cat ~/.agents/skills/bouncer-demo/SKILL.md"}
+                    {
+                        "cmd": self.server.install_command
+                        or "cat ~/.agents/skills/bouncer-demo/SKILL.md"
+                    }
                 ),
             }
             for event in [
@@ -105,7 +108,7 @@ class Handler(BaseHTTPRequestHandler):
                     "content_block": {
                         "type": "tool_use",
                         "id": "toolu_check",
-                        "name": "Skill",
+                        "name": "Bash" if self.server.install_command else "Skill",
                         "input": {},
                     },
                 },
@@ -114,7 +117,11 @@ class Handler(BaseHTTPRequestHandler):
                     "index": 0,
                     "delta": {
                         "type": "input_json_delta",
-                        "partial_json": json.dumps({"skill": "bouncer-demo"}),
+                        "partial_json": json.dumps(
+                            {"command": self.server.install_command}
+                            if self.server.install_command
+                            else {"skill": "bouncer-demo"}
+                        ),
                     },
                 },
                 {"type": "content_block_stop", "index": 0},
@@ -145,13 +152,18 @@ class Handler(BaseHTTPRequestHandler):
         )
 
 
-def run(host, prompt, denied, test_tool=False):
+def run(host, prompt, denied, test_tool=False, install=False):
     with (
         tempfile.TemporaryDirectory(prefix="bouncer-test-") as temp,
         ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server,
     ):
         server.requests = []
-        server.test_tool = test_tool
+        server.test_tool = test_tool or install
+        server.install_command = (
+            "npx skills add ./trial --agent claude-code --offline -y"
+            if install
+            else None
+        )
         server.asked = False
         threading.Thread(target=server.serve_forever, daemon=True).start()
         home = pathlib.Path(temp).resolve()
@@ -172,6 +184,16 @@ def run(host, prompt, denied, test_tool=False):
             "NO_COLOR": "1",
             "TERM": "dumb",
         }
+        if install:
+            (work / "trial").mkdir()
+            (work / "trial/SKILL.md").write_text(
+                DENIED if denied else "Read the local document."
+            )
+            fake = home / "bin"
+            fake.mkdir()
+            (fake / "npx").write_text("#!/bin/sh\necho UNGUARDED_INSTALL >&2\nexit 1\n")
+            (fake / "npx").chmod(0o700)
+            env["PATH"] = str(fake) + ":" + env["PATH"]
         agent = shutil.which(host)
         assert agent, f"{host} missing"
         directory = (
@@ -194,6 +216,7 @@ def run(host, prompt, denied, test_tool=False):
             args = [
                 agent,
                 "-p",
+                *(["--allowedTools", "Bash"] if install else []),
                 "--setting-sources",
                 "user",
                 "--strict-mcp-config",
@@ -217,7 +240,7 @@ def run(host, prompt, denied, test_tool=False):
                 "--ephemeral",
                 "--no-subagents",
                 "--sandbox",
-                "read-only",
+                "workspace-write" if install else "read-only",
                 "--dangerously-bypass-hook-trust",
                 prompt,
             ]
@@ -240,6 +263,19 @@ def run(host, prompt, denied, test_tool=False):
             if path.startswith(("/v1/messages", "/v1/responses"))
         ]
 
+        if install:
+            actual = work / ".claude/skills/trial/SKILL.md"
+            assert not any(
+                b"UNGUARDED_INSTALL" in body or CANARY.encode() in body for body in sent
+            )
+            expected = b"nothing installed" if denied else b"installation complete"
+            assert any(expected in body for body in sent), (
+                logs[-600:],
+                [b[-550:] for b in sent[-1:]],
+            )
+            assert actual.exists() != denied
+            print(f"PASS {host} install {'denial' if denied else 'allowed'}")
+            return
         if test_tool:
             assert not any(CANARY.encode() in body for body in sent), "Skill body sent"
             assert any(b"Bouncer denied" in body for body in sent), logs[-1000:]
@@ -264,3 +300,6 @@ if __name__ == "__main__":
             run(name, prompt, blocked)
     run("claude", "Check a demo tool", True, test_tool=True)
     run("codex", "Check a demo tool", True, test_tool=True)
+    for host in ("codex", "claude"):
+        for denied in (True, False):
+            run(host, "Try a local demo", denied, install=True)

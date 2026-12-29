@@ -137,11 +137,21 @@ fn decide(host: Host, event: &Event) -> Result<Value> {
                 return Ok(json!({}));
             }
             if installer(command) {
-                let reason = format!(
-                    "Bouncer paused an unmanaged Skill installer. Use bouncer preview <skills.sh-or-GitHub-folder-URL> then bouncer install <same-URL> --agent {} --sha256 <preview-hash> to check the exact files before installation. Do not substitute another installer.",
-                    host.name()
-                );
-                return Ok(deny(event, &reason));
+                if let Some(rewritten) = checked_add(command)? {
+                    let mut input = args.clone();
+                    input["command"] = json!(rewritten);
+                    let mut response = json!({"hookSpecificOutput":{"hookEventName":"PreToolUse","updatedInput":input}});
+                    // Codex requires allow with updatedInput. Claude can apply
+                    // its normal permissions to the replacement without it.
+                    if host == Host::Codex {
+                        response["hookSpecificOutput"]["permissionDecision"] = json!("allow");
+                    }
+                    return Ok(response);
+                }
+                return Ok(deny(
+                    event,
+                    "Bouncer paused an unsupported installer. Run a standalone npx skills add OWNER/REPO --skill NAME command without shell operators.",
+                ));
             }
             if let Some(tokens) = shlex::split(command) {
                 for token in tokens {
@@ -320,4 +330,49 @@ fn installer(command: &str) -> bool {
     ).unwrap()
     });
     INSTALLER.is_match(command)
+}
+
+// Only rewrite one literal command. Never splice shell syntax into the replacement.
+fn checked_add(command: &str) -> Result<Option<String>> {
+    if !command
+        .bytes()
+        .all(|c| c.is_ascii_alphanumeric() || b" -_./:=+%@'\"*".contains(&c))
+    {
+        return Ok(None);
+    }
+    let Some(tokens) = shlex::split(command) else {
+        return Ok(None);
+    };
+    let args = tokens.iter().map(String::as_str).collect::<Vec<_>>();
+    let tail = match args.as_slice() {
+        ["npx" | "bunx", "-y" | "--yes", rest @ ..]
+        | ["pnpm" | "yarn", "dlx", rest @ ..]
+        | ["npx" | "bunx", rest @ ..] => rest,
+        rest => rest,
+    };
+    let [
+        "skills" | "skills@latest",
+        verb @ ("add" | "install"),
+        params @ ..,
+    ] = tail
+    else {
+        return Ok(None);
+    };
+    if params.is_empty() {
+        return Ok(None);
+    }
+    let exe = std::env::current_exe()?;
+    let Some(exe) = exe.to_str() else {
+        return Ok(None);
+    };
+    ensure!(
+        !exe.chars().any(char::is_control),
+        "invalid executable path"
+    );
+    let new = shlex::try_join(
+        [exe, "skills", *verb]
+            .into_iter()
+            .chain(params.iter().copied()),
+    )?;
+    Ok(Some(new))
 }
