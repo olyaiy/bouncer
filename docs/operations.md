@@ -2,9 +2,27 @@
 
 ## First use and upgrades
 
-Run `bouncer init` as your ordinary user. Use `--agent claude` and/or `--agent codex` to select integrations explicitly. Otherwise Bouncer detects existing agent configuration directories. `--no-hooks` skips agent changes. `--no-service` skips service registration. Neither flag turns off an existing integration.
+Run `bouncer init` as your ordinary user. Use `--agent claude` and/or `--agent codex` to select integrations explicitly. Otherwise Bouncer detects configuration directories and agent executables on PATH. `--no-shell` skips shell profile changes. `--no-hooks` skips agent changes. `--no-service` skips service registration. These flags do not turn off an existing integration.
 
 To upgrade through Homebrew, run `brew update` and `brew upgrade olyaiy/tap/bouncer`. For a source installation, rerun the Cargo install command with the new commit. Run `bouncer init` from the new binary to update paths and restart the watcher. Restart your agents and review any new hook definitions. A nonzero exit after setup may indicate a finding during the initial inventory. Check `bouncer status` before assuming setup failed.
+
+## Checked terminal installs
+
+Open a fresh interactive Bash or Zsh terminal after setup. Check `type npx` for a shell function and `bouncer shell status` for the profile configuration. The integration leaves existing aliases and functions in control. It never replaces your package manager executables. To undo it, run `bouncer shell remove` and open a new terminal. Re-enable with `bouncer shell install`.
+
+```sh
+npx skills add anthropics/skills --list
+npx skills add anthropics/skills --skill frontend-design -a claude-code codex
+npx skills add ./my-skill --global -a codex --offline
+```
+
+- Supported launchers are `npx skills`, `bunx skills`, `pnpm dlx skills`, `yarn dlx skills` and `skills` with the `add` or `install` verb. Bouncer also recognizes `skills@latest` and an initial `-y` or `--yes` for npx and bunx. These forms run Bouncer's native installer without downloading or running an npm package. Other shell commands pass through to the original tool.
+- Supply one public GitHub `owner/repo`, GitHub directory or manifest URL, skills.sh URL, or local directory starting with `./`, `../` or `/`. The shorthand supports `owner/repo@skill`, a full commit or a v-prefixed numeric release tag. Private repositories require a local checkout. Public fetches use anonymous GitHub archives. Only public identifiers are used for skills.sh reputation checks.
+- Collections use the immediate children of `skills/`, `.agents/skills/`, `.claude/skills/` or `.codex/skills/`. Folder names identify Skills. Use `-s` or `--skill` to select names, `-l` or `--list` to list them. In an interactive terminal, choose names separated by spaces. Return, `-y`, or noninteractive input selects all unless you specified names. A selection can contain up to 64 Skills and 128 MiB of Skill files.
+- By default, install into the current project for detected agents, falling back to `.agents/skills`. Set `-a` or `--agent` explicitly to narrow this. Claude Code uses `.claude/skills`, Windsurf uses `.windsurf/skills`, Hermes uses `.hermes/skills`, OpenClaw uses `skills` and other supported agents share `.agents/skills`. Use `-g` for [user destinations](coverage.md#user-directories), with Pi using the shared `.agents/skills` directory for this command. `--all` targets all supported agents. Each destination receives an independent copy, including when `--copy` is omitted.
+- Bouncer checks the entire selection in private temporary storage and verifies the content before publication. Review, block, incomplete reads and high-risk public results stop the batch under the default policy. Missing reputation is reported separately. Each final directory rename is atomic. A filesystem failure during the final renames can leave a partial set of already checked Skills. There is no automatic overwrite, upstream lockfile update or rollback of external changes.
+
+Bouncer backs up edited profiles in its private backups directory. Zsh uses `.zshrc` under `ZDOTDIR` or home. Bash uses `.bashrc` and the first login profile. Both source the managed `terminal.sh`. Unsupported shells, pre-existing aliases or functions, version-specific npm launchers, direct executable paths and scripts that skip startup files may bypass the shell integration. A watcher can report writes in monitored directories afterwards. Run `bouncer init` after upgrading to refresh executable paths.
 
 ## Policy
 
@@ -54,4 +72,4 @@ The CLI hashes the entire snapshot before accepting a cached report. Errors read
 
 ### Rollback
 
-Run `bouncer uninstall` while the binary is still present. This removes managed hook commands and stops and unregisters the per-user service. It leaves Skills, local state and unrelated hook entries alone. Use `bouncer hooks remove --agent claude` or `bouncer hooks remove --agent codex` for just one integration. To restore exact original bytes, compare the matching backup with current settings and preserve any subsequent edits before restoring. The macOS job is `dev.getbouncer.watch` and the Linux user unit is `bouncer-watch.service`.
+Run `bouncer uninstall` while the binary is still present. This removes managed shell blocks and hook commands and stops and unregisters the per-user service. It leaves Skills, local state and unrelated hook entries alone. Use `bouncer hooks remove --agent claude` or `bouncer hooks remove --agent codex` for just one integration. To restore exact original bytes, compare the matching backup with current settings and preserve any subsequent edits before restoring. The macOS job is `dev.getbouncer.watch` and the Linux user unit is `bouncer-watch.service`.

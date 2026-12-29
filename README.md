@@ -7,30 +7,31 @@ Bouncer checks AI agent Skills for malware and suspicious instructions. It scans
 
 **Three places to catch a problem**
 
-- **Before installation.** Preview a public or local Skill. Bouncer scans the files in memory and can install those exact bytes.
+- **Before installation.** Keep using `npx skills add`. Bouncer stages supported installs, checks the selected Skills and installs only the files it inspected.
 - **Before use.** Claude Code and Codex hooks can deny supported requests and tell the agent why.
 - **After changes.** A small background process notices new and changed Skills in known folders, including copies made outside the CLI.
 
-A watcher can report a change after it happens. It cannot guarantee that an agent hasn't already read it. Use the managed installer for the strongest protection. [See the coverage table](docs/coverage.md).
+A watcher can report a change after it happens. It cannot guarantee that an agent hasn't already read it. Use a checked install for the strongest protection. [See the coverage table](docs/coverage.md).
 
 ## Get started
 
 On Apple Silicon macOS or x86-64 Linux with glibc 2.34 or newer, install the native binary with Homebrew.
 
 ```sh
-brew install olyaiy/tap/bouncer
+brew install olyaiy/tap/bouncer && bouncer init
 ```
 
-Homebrew checks the archive's SHA-256 digest. You can also [verify the GitHub build attestations](docs/install.md#download-and-verify) or [build from pinned source](docs/install.md#build-from-source).
+`init` detects Claude Code and Codex, backs up settings before adding hooks, configures your Bash or Zsh startup files, scans installed user Skills and starts the login watcher through launchd or systemd. It leaves existing Skills in place. Use `--no-shell` to skip shell changes. See [other installation options](docs/install.md).
 
-To enable user-level protection, run the following commands.
+**Open a new terminal.** Run a normal install from your project.
 
 ```sh
-bouncer init
-bouncer status
+npx skills add anthropics/skills
 ```
 
-`init` scans existing user Skills, backs up agent settings before merging hooks and starts the per-user watcher through launchd or systemd. It leaves existing Skills in place. To try it without changing agent settings or starting a service, run `bouncer scan --no-cache` instead.
+Pick Skill folders by name, or press Return for all. To select one directly, use `npx skills add anthropics/skills --skill frontend-design`. Add `-g` for user-wide installation. A rejected selection installs nothing. Use `bouncer shell status` to check setup and `bouncer shell remove` to remove only the terminal integration.
+
+Bouncer handles supported commands with its own installer. It makes checked copies, never overwrites a Skill and does not maintain the upstream CLI's lockfile. [Supported commands and limitations](docs/operations.md#checked-terminal-installs).
 
 **Restart your agent.** In Codex, open `/hooks` and review the Bouncer commands for `UserPromptSubmit` and `PreToolUse`. Trust them to enable enforcement. In Claude Code, use `/hooks` to confirm the handlers loaded. A configured hook can still be disabled or awaiting trust.
 
@@ -86,7 +87,7 @@ bouncer watch --root ./team-skills
 bouncer uninstall
 ```
 
-Only one watcher runs per Bouncer home. Stop the login service with `bouncer service remove` before using a foreground watcher. `uninstall` removes Bouncer's hooks and service while retaining your Skills, backups, reports and binary. To remove the binary afterwards, use `brew uninstall olyaiy/tap/bouncer` or `cargo uninstall bouncer-cli`.
+Only one watcher runs per Bouncer home. Stop the login service with `bouncer service remove` before using a foreground watcher. `uninstall` removes Bouncer's shell integration, hooks and service while retaining your Skills, backups, reports and binary. To remove the binary afterwards, use `brew uninstall olyaiy/tap/bouncer` or `cargo uninstall bouncer-cli`.
 
 - [Coverage by agent and installation path](docs/coverage.md)
 - [Policy, local data, commands and troubleshooting](docs/operations.md)

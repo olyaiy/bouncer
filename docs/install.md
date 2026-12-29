@@ -5,25 +5,25 @@
 Use Homebrew on Apple Silicon macOS or x86-64 Linux with glibc 2.34 or newer. The tap installs the prebuilt executable without a Rust compiler.
 
 ```sh
-brew install olyaiy/tap/bouncer
-bouncer --version
+brew install olyaiy/tap/bouncer && bouncer init
+bouncer status
 ```
 
-The [tap](https://github.com/olyaiy/homebrew-tap) pins the SHA-256 of each archive. The publisher verifies the GitHub attestations before updating those pins. Homebrew checks the selected archive against the formula. It does not start Bouncer or change agent settings.
+The [tap](https://github.com/olyaiy/homebrew-tap) pins the SHA-256 of each archive. The publisher verifies the GitHub attestations before updating those pins. Homebrew checks the selected archive against the formula. The second command detects agents, configures hooks and the shell integration, scans your Skills and starts the watcher. Open a new terminal and restart your agents. Codex requires explicit hook trust in `/hooks`.
 
-To update an existing Homebrew install, run `brew update` and `brew upgrade olyaiy/tap/bouncer`. Rerun `bouncer init` if you use the hooks or watcher, then restart your agents. If you installed an earlier copy by another method, use `command -v bouncer` to check which binary is first on PATH.
+To update an existing Homebrew install, run `brew update` and `brew upgrade olyaiy/tap/bouncer`. Rerun `bouncer init` to refresh the shell, hooks and watcher, then restart your agents. If you installed an earlier copy by another method, use `command -v bouncer` to check which binary is first on PATH.
 
 ## Build from source
 
-Install from the [exact v0.1.0 source](https://github.com/olyaiy/bouncer/tree/faccf086bfde8ccebca48ed3123f3fbbb93bbda7) that [passed CI](https://github.com/olyaiy/bouncer/actions/runs/52379521541). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
+Install from the [v0.2.0 tag](https://github.com/olyaiy/bouncer/tree/v0.2.0). Cargo builds it locally with the project's dependency lockfile. You'll need stable [Rust and Cargo](https://rustup.rs/) plus Xcode Command Line Tools on macOS or a C compiler and CMake on Linux.
 
 ```sh
-cargo install --git https://github.com/olyaiy/bouncer --rev faccf086bfde8ccebca48ed3123f3fbbb93bbda7 --locked bouncer-cli
+cargo install --git https://github.com/olyaiy/bouncer --tag v0.2.0 --locked bouncer-cli
 ```
 
 ## Download and verify
 
-For an independent check, this example pins both the tag and the commit for [v0.1.0](https://github.com/olyaiy/bouncer/releases/tag/v0.1.0). For another release, update both values after reviewing its source.
+This example resolves the source commit for [v0.2.0](https://github.com/olyaiy/bouncer/releases/tag/v0.2.0). For independent verification, set `sha` to the full commit ID you reviewed.
 
 Use a current [GitHub CLI](https://cli.github.com/) signed in with `gh auth login`. This Bash command selects the native archive, checks the GitHub Actions provenance of both files and verifies the checksum before extraction. It stops if `~/.local/bin/bouncer` already exists. It does not enable hooks or start a service.
 
@@ -31,7 +31,8 @@ Use a current [GitHub CLI](https://cli.github.com/) signed in with `gh auth logi
 bash <<'BOUNCER'
 set -eu
 repo=olyaiy/bouncer
-tag=v0.1.0
+tag=v0.2.0
+sha=$(gh api "repos/$repo/commits/$tag" --jq .sha)
 case "$(uname -s)-$(uname -m)" in
   Darwin-arm64) target=aarch64-apple-darwin ;;
   Linux-x86_64) target=x86_64-unknown-linux-gnu ;;
@@ -50,7 +51,7 @@ gh release download "$tag" --repo "$repo" -p "$name.tar.gz" -p SHA256SUMS
 for asset in "$name.tar.gz" SHA256SUMS; do
   gh attestation verify "$asset" --repo "$repo" --deny-self-hosted-runners \
     --signer-workflow "$repo/.github/workflows/release.yml" --source-ref "refs/tags/$tag" \
-    --source-digest faccf086bfde8ccebca48ed3123f3fbbb93bbda7
+    --source-digest "$sha"
 done
 if [[ "$target" == aarch64-apple-darwin ]]; then
   shasum -a 256 --check --strict --ignore-missing SHA256SUMS

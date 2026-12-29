@@ -10,7 +10,8 @@
 | Claude Code injected shell command | Checks the containing Skill on PreSkillShellCommand | Denial stops the command, not every way the Skill can load |
 | Claude Code Read | Checks a recognizable file path inside a Skill | Other tools and indirect references may differ |
 | Codex explicit prompt | Checks recognizable `$name`, `@name` and Skill links on UserPromptSubmit | Not a universal gate on implicit Skill activation |
-| Claude Code and Codex Bash | Checks visible Skill paths and pauses recognizable `skills add`, `install`, `use` and `update` commands | A shell is a programming language. Literal matching cannot cover every invocation |
+| Interactive Zsh and Bash | [Supported add and install commands](operations.md#checked-terminal-installs) go through the checked installer | Requires a fresh terminal after setup. Other shell commands run normally |
+| Claude Code and Codex Bash | Rewrites a standalone literal Skills add or install command to use Bouncer. Pauses recognized compound or unsupported installers, use and update commands | Requires trusted hooks and a host with command rewriting. Normal sandbox write and network restrictions still apply |
 | Clone, curl, editor write, copy, update or other installer | Watches configured roots, reports changes and invalidates results when bytes change | File events arrive after writes. No retroactive blocking |
 | Pasted instructions or a raw URL in chat | No automatic fetch from the prompt | Use `bouncer preview` before reading or installing a public Skill |
 
@@ -36,7 +37,7 @@ The login watcher registers roots whose parents exist at startup. If a supported
 
 ## Project directories
 
-`bouncer scan` also looks for `skills` folders under `.agents`, `.claude`, `.codex`, `.cursor`, `.gemini`, `.opencode`, `.windsurf` and `.pi` from the working directory up to the first Git root or filesystem root. Project folders are not watched globally. Use `bouncer scan --root PATH` for an explicit collection or `bouncer scan PATH` for a single Skill. The installer writes only to the user destinations listed above.
+`bouncer scan` also looks for `skills` folders under `.agents`, `.claude`, `.codex`, `.cursor`, `.gemini`, `.opencode`, `.windsurf` and `.pi` or `.hermes` from the working directory up to the first Git root or filesystem root. Project folders are not watched globally. Use `bouncer scan --root PATH` for an explicit collection or `bouncer scan PATH` for a single Skill. The explicit `bouncer install` command targets user folders. Checked `skills add` defaults to the current project.
 
 ## Outside the boundary
 
