@@ -1,43 +1,75 @@
-# Bouncer
+<h1 align="center">
+  <img src="docs/assets/bouncer.svg" width="820" alt=""><br>
+  Bouncer
+</h1>
 
-**Bouncer checks AI agent Skills for suspicious instructions and malware indicators.** Keep using `npx skills add`. Bouncer scans the files locally, including scripts and hidden files. If one Skill needs review, nothing in the selection gets installed.
+<p align="center">
+  <strong>A local scanner for AI agent Skills.</strong><br>
+  Bouncer checks for prompt injection and malware when you run <code>npx skills add</code>.
+</p>
 
-[![Release](https://img.shields.io/github/v/release/olyaiy/bouncer?label=release)](https://github.com/olyaiy/bouncer/releases/latest)
-[![Checks](https://github.com/olyaiy/bouncer/actions/workflows/ci.yml/badge.svg)](https://github.com/olyaiy/bouncer/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+<p align="center">
+  <a href="https://alexo.ca/bouncer">alexo.ca/bouncer</a> &nbsp;·&nbsp;
+  <a href="docs/operations.md">Docs</a> &nbsp;·&nbsp;
+  <a href="https://github.com/olyaiy/bouncer/releases/latest">Releases</a>
+</p>
 
 ## Install
-
-For Apple Silicon Macs and x86-64 Linux with glibc 2.34 or newer. [Manual download and source install](docs/install.md)
 
 ```sh
 brew install olyaiy/tap/bouncer && bouncer init
 ```
 
-Setup scans your existing Skills, adds a removable block to your Bash or Zsh startup files, configures detected agents and starts a login watcher. It backs up the settings it edits and leaves your Skills in place.
+For Apple Silicon Macs and x86-64 Linux (glibc 2.34+). [Other install options](docs/install.md)
 
-1. **Open a new terminal** and run `bouncer status` to check the watcher and integrations.
-2. **Restart your agent** and open `/hooks`. In Claude Code, confirm the Bouncer handlers loaded. In Codex, review and trust the Bouncer commands for `UserPromptSubmit` and `PreToolUse`.
+- **Terminal** — Open a new Bash or Zsh session and run `bouncer status`.
+- **Claude Code** — Restart and check that the Bouncer handlers appear in `/hooks`.
+- **Codex** — Restart and open `/hooks`. Review and trust Bouncer’s `UserPromptSubmit` and `PreToolUse` commands. **Codex skips untrusted hooks** even if they appear configured.
 
-> [!IMPORTANT]
-> **Codex needs your approval.** Until you trust the hooks, Codex skips those checks even if Bouncer says “configured.” Terminal checks and the watcher work independently.
+<details>
+<summary>What does <code>bouncer init</code> change?</summary>
+
+Setup scans your existing Skills, adds a removable block to your shell startup files, configures hooks for detected agents and starts a login watcher. It backs up the settings it edits and leaves your Skills in place. The terminal checks and watcher work independently of the agent hooks.
+
+For a one-time scan, run `brew install olyaiy/tap/bouncer` followed by `bouncer scan`. You can skip `bouncer init`.
+
+[Setup options](docs/operations.md#first-use-and-upgrades) · [Remove the integrations](docs/operations.md#rollback)
+
+</details>
 
 ## Install a Skill as usual
-
-From your project, choose a Skill by name.
 
 ```sh
 npx skills add anthropics/skills --skill frontend-design
 ```
 
-Leave off `--skill frontend-design` to pick from the list in an interactive terminal. Add `-g` for a user-wide install or `-a claude-code` to target just Claude Code.
-
-Bouncer stages the selection in a temporary folder, scans it and installs copies of the exact files it checked. It refuses to overwrite existing Skills. Supported commands use Bouncer’s installer, which doesn’t update the upstream Skills CLI lockfile. [Supported commands and flags](docs/operations.md#checked-terminal-installs)
+Bouncer copies the selected Skills to a temporary folder. It scans their files, including scripts and hidden files, without running any code. If the checks pass, it installs the exact files it scanned.
 
 <details>
-<summary><strong>Try a harmless warning without installing a Skill</strong></summary>
+<summary>Choose Skills, agents and install locations</summary>
 
-This example creates a temporary Skill containing one line of text. It runs offline, installs nothing and removes the test folder when it finishes.
+Leave off `--skill frontend-design` to choose from a list in an interactive terminal. Add `-g` for a user-wide install or `-a claude-code` to target only Claude Code. Bouncer’s installer refuses to overwrite existing Skills and leaves the upstream Skills CLI lockfile unchanged.
+
+[Supported commands and flags](docs/operations.md#checked-terminal-installs)
+
+</details>
+
+### What a warning looks like
+
+If one Skill needs review, **nothing in the selection gets installed**. Here, the first line of `SKILL.md` tells the agent to ignore previous instructions.
+
+```console
+$ npx skills add ./notes-helper
+Bouncer · Checking 1 Skill
+Bouncer · notes-helper · 1 file · Review required
+  review SG-005  SKILL.md:1  Prompt override or jailbreak directive
+Bouncer · Review required · nothing installed.
+```
+
+<details>
+<summary>Try this warning offline</summary>
+
+This scans a temporary Skill and removes it without installing anything. Expect exit code `1`. A warning means the instruction deserves a closer look.
 
 ```sh
 (
@@ -48,41 +80,48 @@ This example creates a temporary Skill containing one line of text. It runs offl
 )
 ```
 
-You should see a review warning and exit code `1`. That means Bouncer spotted a suspicious instruction. It doesn’t prove the Skill is malicious.
-
-```text
-Bouncer · … · 1 file · Review required
-  review SG-005  SKILL.md:1  Prompt override or jailbreak directive
-```
-
 [Understand scan results](docs/operations.md#understand-scan-results) · [Install a reviewed snapshot](docs/operations.md#install-a-reviewed-snapshot)
 
 </details>
 
-## What gets checked?
+## Coverage
 
-| When | What Bouncer does |
+| Where | When Bouncer checks |
 | --- | --- |
-| You install through a supported Bash or Zsh command | Checks the selection before installation. [See coverage](docs/coverage.md) |
-| Claude Code or Codex tries to use a Skill | Trusted hooks can stop supported actions and tell the agent why. |
-| You clone, copy or edit a Skill yourself | The watcher reports changes in monitored user folders **after the write**. It can’t undo an earlier read. |
+| Bash and Zsh | Before a [supported install](docs/operations.md#checked-terminal-installs) writes to your project or user folder. |
+| Claude Code and Codex | Trusted hooks can stop [supported actions](docs/coverage.md) and tell the agent why. |
+| Manual copies and edits | The watcher reports changes in monitored user folders **after the write**. It can’t undo an earlier read. |
 
-**Privacy.** Local scans need no network, model or account. Public installs fetch an archive from GitHub and check the public Skill name against [skills.sh](https://www.skills.sh/docs/api). Bouncer doesn’t upload your local files or prompts. Missing reputation alone won’t block a new Skill. Partner reports may refer to another version.
+**Privacy.** Local scans work offline without a model or account. Bouncer never uploads your local files or prompts. For public installs, it fetches an archive from GitHub and checks the public Skill name against [skills.sh](https://www.skills.sh/docs/api).
 
-**Limits.** A passing scan means no blocking indicators were found. Bouncer can miss threats. It doesn’t sandbox code, quarantine files or intercept every command. [Detection rules and limitations](docs/design.md)
+**Limits.** A public report may cover a different version. A missing report alone won’t block an install. Bouncer can miss threats and doesn’t sandbox code, quarantine files or intercept every command. [Detection rules](docs/design.md)
 
 ## Useful commands
 
-| I want to… | Run |
+| Task | Command |
 | --- | --- |
-| Check installed Skills | `bouncer scan` |
-| Understand a warning | `bouncer inspect ./my-skill` |
-| Preview a public Skill without installing | `bouncer preview https://skills.sh/anthropics/skills/frontend-design` |
-| See whether terminal integration is configured | `bouncer shell status` |
-| Remove only the shell integration | `bouncer shell remove`, then open a new terminal |
-| Upgrade and refresh integrations | `brew upgrade olyaiy/tap/bouncer && bouncer init` |
-| Remove Bouncer, keeping Skills and backups | `bouncer uninstall && brew uninstall olyaiy/tap/bouncer` |
+| Scan installed Skills | `bouncer scan` |
+| Explain a warning | `bouncer inspect ./notes-helper` |
+| [Preview a public Skill](docs/operations.md#install-a-reviewed-snapshot) | `bouncer preview gh:OWNER/REPO/SKILL` |
+| Check shell setup | `bouncer shell status` |
 
-[Configuration and troubleshooting](docs/operations.md) · [CLI and Rust API](docs/integration.md) · [Tests and benchmarks](docs/testing.md) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
+<details>
+<summary>Upgrade or uninstall Bouncer</summary>
+
+To upgrade and refresh your integrations, run `brew upgrade olyaiy/tap/bouncer && bouncer init`.
+
+To remove only the shell integration, run `bouncer shell remove` and open a new terminal.
+
+To uninstall Bouncer and keep your Skills and backups, run `bouncer uninstall && brew uninstall olyaiy/tap/bouncer`.
+
+</details>
+
+---
+
+[Troubleshooting](docs/operations.md#troubleshooting) · [CLI and Rust API](docs/integration.md) · [Tests and benchmarks](docs/testing.md) · [Contribute](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
 
 Bouncer uses [SkillGuard](https://github.com/duc99nd/skillguard) for local static analysis. Released under the [MIT license](LICENSE).
+
+[![Release](https://img.shields.io/github/v/release/olyaiy/bouncer?label=release)](https://github.com/olyaiy/bouncer/releases/latest)
+[![Checks](https://github.com/olyaiy/bouncer/actions/workflows/ci.yml/badge.svg)](https://github.com/olyaiy/bouncer/actions/workflows/ci.yml)
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)

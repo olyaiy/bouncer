@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="820" height="168" viewBox="0 0 820 168" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Bouncer</title>
+  <desc>Bouncer checks a Skill before installation. A check mark means it can proceed. A pause means it needs review.</desc>
+  <defs>
+    <pattern id="dots" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="10" cy="10" r="1.1" fill="#96928a" opacity=".36"/>
+    </pattern>
+    <linearGradient id="fade">
+      <stop stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".25" stop-color="#fff"/>
+      <stop offset=".75" stop-color="#fff"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="edge"><rect width="100%" height="100%" fill="url(#fade)"/></mask>
+  </defs>
+
+  <rect width="100%" height="100%" fill="url(#dots)" mask="url(#edge)"/>
+
+  <g id="skill" transform="translate(173 84)" stroke="#312a27" stroke-width="2.6">
+    <path fill="#efba72" d="M-42 27v-49q0-6 6-6h19l8 8h43q6 0 6 6v41q0 6-6 6h-70q-6 0-6-6Z"/>
+    <g transform="rotate(10 4 0)">
+      <path fill="#fffdf9" d="M-20 6v-43q0-4 4-4h32l13 13V6Z"/>
+      <path stroke-width="2" d="M16-40v12h12"/>
+      <path stroke="#79746d" stroke-width="2.5" d="M-10-29H3m-13 8h28m-28 8H9"/>
+    </g>
+    <path fill="#ffdda5" d="M-41-4h82q4 0 3 5l-4 27q-1 5-6 5h-70q-5 0-6-5l-4-27q-1-5 5-5Z"/>
+    <path stroke-width="2.8" d="m-7 8-7 6 7 6M7 8l7 6-7 6M2 6l-4 16"/>
+  </g>
+
+  <g id="arrows" transform="translate(0 84)" stroke="#93918c" stroke-width="2">
+    <path d="M240 0H312m-7-6 7 6-7 6"/>
+    <path d="M508 0h22c30 0 18-31 50-31H603m-7-6 7 6-7 6"/>
+    <path d="M530 0c30 0 18 31 50 31H603m-7-6 7 6-7 6"/>
+  </g>
+  <g id="outcomes" transform="translate(641 84)" stroke-width="2.4">
+    <g stroke="#23784c">
+      <circle cy="-31" r="20" fill="#dff7e9"/>
+      <path d="m-7-31 5 5 9-10" stroke-width="3.3"/>
+    </g>
+    <g stroke="#a96012">
+      <circle cy="31" r="20" fill="#fff1cf"/>
+      <path d="M-4 25v12m8-12v12" stroke-width="3.3"/>
+    </g>
+  </g>
+
+  <g id="bulldog" transform="translate(335 12) scale(1.5)" stroke="#201c1a" stroke-width="3.5">
+    <!-- A thin cream outline keeps the dark shirt visible in dark mode. -->
+    <g stroke="#f6f2eb" stroke-width="7" fill="#f6f2eb">
+      <path d="M18 54Q14 48 18 40Q13 28 20 17Q29 5 50 5Q71 5 80 17Q87 28 82 40Q87 48 82 55Q92 62 91 79Q88 90 50 91Q12 90 9 79Q8 65 19 57Z"/>
+      <path d="M30 12Q18 2 10 12Q2 20 12 32Q17 36 20 27ZM70 12Q82 2 90 12Q98 20 88 32Q83 36 80 27Z"/>
+      <path stroke-width="9" d="M84 35Q86 41 89 41C97 41 97 46.5 89 46.5S81 52 89 52S97 58 87 58Q84 58 81 61"/>
+      <circle cx="84" cy="35.5" r="4.9"/>
+      <path d="M39 80Q33 83 37 90Q40 94 52 92L76 88Q85 86 81 74Z"/>
+    </g>
+    <path fill="#262525" d="M9 79Q8 59 29 52L71 52Q92 58 91 79Q88 90 50 91Q12 90 9 79Z"/>
+    <g id="head">
+      <path fill="#e5ac71" d="M18 40Q13 28 20 17Q29 5 50 5Q71 5 80 17Q87 28 82 40Q90 58 71 63Q50 71 29 63Q10 58 18 40Z"/>
+      <path fill="#fff1d9" d="M45 7.5Q48 18 39 36Q14 38 21 55Q28 65 50 65.5Q72 65 79 55Q86 38 61 36Q52 18 55 7.5Z" stroke="none"/>
+      <path fill="#201c1a" d="M20 20H80Q80 34.5 67 34.5Q56 34.5 53 25H47Q44 34.5 33 34.5Q20 34.5 20 20Z" stroke-width="2.5"/>
+      <path d="M27.5 24L32 29.5M59 24L63.5 29.5" stroke="#fff" stroke-width="2.6" opacity="0.8"/>
+      <path fill="#201c1a" d="M41 39Q42 35 50 35Q58 35 59 39Q56 45.5 50 45.5Q44 45.5 41 39Z"/>
+      <path d="M46 38.5Q49 37 52 38" stroke="#8d817c" stroke-width="1.8"/>
+      <path d="M50 45V49M33 54Q43 56 50 49Q57 56 67 54" stroke="#201c1a" stroke-width="3"/>
+      <path fill="#fff" d="M34 54L36.5 47.5L40.5 54.5Z" stroke-width="2"/>
+      <path fill="#fff" d="M66 54L63.5 47.5L59.5 54.5Z" stroke-width="2"/>
+      <path d="M45 59.5H55" stroke-width="3"/>
+      <path d="M85 37Q86 41 89 41C97 41 97 46.5 89 46.5S81 52 89 52S97 58 87 58Q84 58 81 61" stroke-width="5.45"/>
+      <path d="M85 37Q86 41 89 41C97 41 97 46.5 89 46.5S81 52 89 52S97 58 87 58Q84 58 81 61" stroke="#f1f4f8" stroke-width="2.45"/>
+      <g transform="rotate(-24 79 62)">
+        <rect x="71" y="58" width="15" height="8.5" rx="4.25" stroke-width="2.7" fill="#48464b"/>
+        <path d="M75 60.8h3" stroke="#aeadb4" stroke-width="1.6"/>
+        <path d="M82 59v6" stroke-width="2"/>
+      </g>
+      <circle cx="84" cy="35.5" r="4.9" fill="#47444a" stroke-width="3"/>
+      <circle cx="83" cy="34.5" r="1.2" stroke="none" fill="#f4f5fa"/>
+      <path fill="#bd794a" d="M30 12Q18 2 10 12Q2 20 12 32Q17 36 20 27Z"/>
+      <path fill="#bd794a" d="M70 12Q82 2 90 12Q98 20 88 32Q83 36 80 27Z"/>
+    </g>
+    <path d="M12 70L23 74M88 70L77 74" stroke="#555" stroke-width="3"/>
+    <path fill="#e5ac71" d="M19 74Q24 69 36 73L64 81Q65 92 53 92L24 88Q15 86 19 74Z"/>
+    <path fill="#e5ac71" d="M81 74Q78 69 66 73L39 80Q33 83 37 90Q40 94 52 92L76 88Q85 86 81 74Z"/>
+    <path d="M44 85L45 91M51 84L52 90" stroke-width="2.5"/>
+  </g>
+  <g stroke="#b88345" stroke-width="2.6">
+    <path d="m321 41-11-3m19-11-9-10m186 23 11-4m-18-8 8-11"/>
+  </g>
+</svg>

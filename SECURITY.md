@@ -17,6 +17,6 @@ Include the Bouncer version, OS, agent version, installation path, expected deci
 
 ## Release verification
 
-The [source install](README.md#get-started) pins a full commit ID and uses the checked-in dependency lockfile. Review that commit before building if you need to audit the code. A local build relies on your toolchain and does not carry a GitHub build attestation.
+The [source install](docs/install.md#build-from-source) pins a full commit ID and uses the checked-in dependency lockfile. Review that commit before building if you need to audit the code. A local build relies on your toolchain and does not carry a GitHub build attestation.
 
 For published binaries, follow the [verification instructions](docs/install.md#download-and-verify) to check both the archive and `SHA256SUMS` against the repository, release workflow, tag and commit before extraction. A valid attestation identifies the GitHub build workflow. It does not establish the safety of the source code or provide macOS Developer ID signing and notarization.
