@@ -1,7 +1,4 @@
-<h1 align="center">
-  <img src="docs/assets/bouncer.svg" width="820" alt=""><br>
-  Bouncer
-</h1>
+<h1 align="center"><picture><img src="docs/assets/bouncer.svg" width="820" alt=""></picture><br>Bouncer</h1>
 
 <p align="center">
   <strong>A local scanner for AI agent Skills.</strong><br>
@@ -43,7 +40,7 @@ For a one-time scan, run `brew install olyaiy/tap/bouncer` followed by `bouncer 
 npx skills add anthropics/skills --skill frontend-design
 ```
 
-Bouncer copies the selected Skills to a temporary folder. It scans their files, including scripts and hidden files, without running any code. If the checks pass, it installs the exact files it scanned.
+Bouncer copies each selected Skill to a temporary folder and scans it without running its code. The scan includes scripts and hidden files. If the checks pass, Bouncer installs the exact files it scanned.
 
 <details>
 <summary>Choose Skills, agents and install locations</summary>
@@ -84,7 +81,7 @@ This scans a temporary Skill and removes it without installing anything. Expect 
 
 </details>
 
-## Coverage
+## What gets checked?
 
 | Where | When Bouncer checks |
 | --- | --- |
